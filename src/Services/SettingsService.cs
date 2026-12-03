@@ -1,0 +1,74 @@
+using System.Text.Json;
+using SimpleAutoBackup.Models;
+
+namespace SimpleAutoBackup.Services;
+
+public sealed class AppSettingsService
+{
+    private readonly string _settingsPath;
+
+    public AppSettingsService(string dataRoot)
+    {
+        _settingsPath = Path.Combine(dataRoot, "setting.json");
+    }
+
+    public AppSettings Load()
+    {
+        if (!File.Exists(_settingsPath))
+        {
+            return AppSettings.CreateDefault();
+        }
+
+        var json = File.ReadAllText(_settingsPath);
+        if (string.IsNullOrWhiteSpace(json))
+        {
+            return AppSettings.CreateDefault();
+        }
+
+        AppSettings settings;
+        try
+        {
+            settings = AtomicJsonFile.Read<AppSettings>(_settingsPath)
+                ?? throw new InvalidDataException("setting.json must contain a JSON object.");
+        }
+        catch (JsonException error)
+        {
+            throw new InvalidDataException(
+                $"setting.json contains invalid JSON: {error.Message}",
+                error);
+        }
+
+        Validate(settings);
+        return settings;
+    }
+
+    public void Save(AppSettings settings)
+    {
+        Validate(settings);
+        AtomicJsonFile.Write(_settingsPath, settings);
+    }
+
+    private static void Validate(AppSettings settings)
+    {
+        if (settings.LogsWidth < 220)
+        {
+            throw new InvalidDataException("setting.json has an invalid logs_width value.");
+        }
+
+        if (settings.DefaultBackupSlots < BackupJob.MinimumBackupSlots
+            || settings.DefaultBackupSlots > BackupJob.MaximumBackupSlots)
+        {
+            throw new InvalidDataException("setting.json has an invalid default_backup_slots value.");
+        }
+
+        if (settings.DefaultScheduleDays < 0
+            || settings.DefaultScheduleDays > BackupSchedule.MaximumDays
+            || settings.DefaultScheduleHours < 0
+            || settings.DefaultScheduleHours > 23
+            || settings.DefaultScheduleMinutes < 0
+            || settings.DefaultScheduleMinutes > 59)
+        {
+            throw new InvalidDataException("setting.json has an invalid default schedule.");
+        }
+    }
+}

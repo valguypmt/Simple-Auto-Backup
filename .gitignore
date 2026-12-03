@@ -1,0 +1,9 @@
+bin/
+obj/
+.vs/
+data/
+*.user
+*.suo
+__pycache__/
+*.py[cod]
+/setting.json

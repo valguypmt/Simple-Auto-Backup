@@ -1,0 +1,154 @@
+using System.Globalization;
+using System.Text.Json.Serialization;
+
+namespace SimpleAutoBackup.Models;
+
+public sealed class BackupSchedule
+{
+    public const int MaximumDays = 999_999;
+
+    [JsonPropertyName("enabled")]
+    public bool Enabled { get; set; }
+
+    [JsonPropertyName("days")]
+    public int Days { get; set; }
+
+    [JsonPropertyName("hours")]
+    public int Hours { get; set; }
+
+    [JsonPropertyName("minutes")]
+    public int Minutes { get; set; }
+
+    [JsonPropertyName("next_run_at")]
+    public string? NextRunAt { get; set; }
+
+    [JsonIgnore]
+    public TimeSpan Interval =>
+        TimeSpan.FromDays(Days) + TimeSpan.FromHours(Hours) + TimeSpan.FromMinutes(Minutes);
+}
+
+public sealed class BackupJob
+{
+    public const int MinimumNameLength = 3;
+    public const int MaximumNameLength = 40;
+    public const int MinimumBackupSlots = 1;
+    public const int DefaultBackupSlots = 3;
+    public const int MaximumBackupSlots = 100;
+
+    [JsonPropertyName("id")]
+    public string Id { get; set; } = "";
+
+    [JsonPropertyName("name")]
+    public string Name { get; set; } = "";
+
+    [JsonPropertyName("source")]
+    public string Source { get; set; } = "";
+
+    [JsonPropertyName("source_is_file")]
+    public bool SourceIsFile { get; set; }
+
+    [JsonPropertyName("destination")]
+    public string Destination { get; set; } = "";
+
+    [JsonPropertyName("created_at")]
+    public string CreatedAt { get; set; } = "";
+
+    [JsonPropertyName("last_run")]
+    public string? LastRun { get; set; }
+
+    [JsonPropertyName("backup_slots")]
+    public int BackupSlots { get; set; } = DefaultBackupSlots;
+
+    [JsonPropertyName("schedule")]
+    public BackupSchedule Schedule { get; set; } = new();
+
+    [JsonIgnore]
+    public string NextBackupSummary
+    {
+        get
+        {
+            if (!Schedule.Enabled)
+            {
+                return "Manual";
+            }
+
+            if (!DateTimeOffset.TryParse(
+                    Schedule.NextRunAt,
+                    CultureInfo.InvariantCulture,
+                    DateTimeStyles.RoundtripKind,
+                    out var nextRun))
+            {
+                return "Pending";
+            }
+
+            var remaining = nextRun - DateTimeOffset.Now;
+            if (remaining <= TimeSpan.Zero)
+            {
+                return "Due now";
+            }
+
+            var days = (int)remaining.TotalDays;
+            var countdown = days > 0
+                ? $"{days}d {remaining.Hours:00}:{remaining.Minutes:00}:{remaining.Seconds:00}"
+                : $"{(int)remaining.TotalHours:00}:{remaining.Minutes:00}:{remaining.Seconds:00}";
+            return $"In {countdown}";
+        }
+    }
+}
+
+public sealed class JobLogEntry
+{
+    [JsonPropertyName("timestamp")]
+    public string Timestamp { get; set; } = "";
+
+    [JsonPropertyName("message")]
+    public string Message { get; set; } = "";
+
+    [JsonIgnore]
+    public string DisplayTime =>
+        DateTimeOffset.TryParse(
+            Timestamp,
+            CultureInfo.InvariantCulture,
+            DateTimeStyles.AssumeLocal,
+            out var parsed)
+            ? parsed.ToLocalTime().ToString("yyyy-MM-dd HH:mm")
+            : Timestamp.Replace('T', ' ')[..Math.Min(16, Timestamp.Length)];
+}
+
+public sealed class AppSettings
+{
+    [JsonPropertyName("start_with_windows")]
+    public bool StartWithWindows { get; set; }
+
+    [JsonPropertyName("minimize_on_launch")]
+    public bool MinimizeOnLaunch { get; set; }
+
+    [JsonPropertyName("logs_visible")]
+    public bool LogsVisible { get; set; } = true;
+
+    [JsonPropertyName("logs_width")]
+    public int LogsWidth { get; set; } = 320;
+
+    [JsonPropertyName("default_backup_slots")]
+    public int DefaultBackupSlots { get; set; } = BackupJob.DefaultBackupSlots;
+
+    [JsonPropertyName("default_schedule_days")]
+    public int DefaultScheduleDays { get; set; }
+
+    [JsonPropertyName("default_schedule_hours")]
+    public int DefaultScheduleHours { get; set; }
+
+    [JsonPropertyName("default_schedule_minutes")]
+    public int DefaultScheduleMinutes { get; set; }
+
+    [JsonPropertyName("minimize_to_tray")]
+    public bool MinimizeToTray { get; set; } = true;
+
+    [JsonPropertyName("confirm_before_delete")]
+    public bool ConfirmBeforeDelete { get; set; } = true;
+
+    [JsonPropertyName("confirm_before_clear_logs")]
+    public bool ConfirmBeforeClearLogs { get; set; } = true;
+
+    public static AppSettings CreateDefault() => new();
+}
