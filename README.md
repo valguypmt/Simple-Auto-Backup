@@ -1,10 +1,10 @@
 # Simple Auto Backup
 
-> A local Windows desktop app for backing up files and folders to ZIP archives.
+> A local Windows desktop app for backing up files and folders you care about.
 
 ## Overview
 
-Simple Auto Backup creates manual or scheduled ZIP backups of selected files and folders. Backups and job settings stay on the user's computer; the app does not upload backup contents to a cloud service.
+Simple Auto Backup creates manual or scheduled backups of selected files and folders. Backups and job settings stay on the user's computer; the app does not upload backup contents to a cloud service.
 
 ![Simple Auto Backup application preview](assets/Preview.jpg)
 
@@ -18,10 +18,9 @@ Simple Auto Backup creates manual or scheduled ZIP backups of selected files and
 
 ## Built With
 
-- C# and .NET 10
-- WPF for the interface
-- Windows Forms system tray integration
-- ZIP support from the .NET runtime
+- C#
+- .NET 10
+- WPF
 
 ## Project Structure
 
