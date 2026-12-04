@@ -10,8 +10,15 @@
         <SolidColorBrush x:Key="TextBrush" Color="#171717" />
         <SolidColorBrush x:Key="MutedBrush" Color="#666666" />
         <SolidColorBrush x:Key="PrimaryBrush" Color="#111111" />
+        <SolidColorBrush x:Key="HeaderBrush" Color="#111111" />
+        <SolidColorBrush x:Key="DangerBrush" Color="#B3261E" />
         <SolidColorBrush x:Key="HoverBrush" Color="#F0F0F0" />
         <SolidColorBrush x:Key="SelectedBrush" Color="#111111" />
+        <SolidColorBrush x:Key="OnPrimaryBrush" Color="#FFFFFF" />
+        <SolidColorBrush x:Key="ColumnHeaderBrush" Color="#EEEEEE" />
+        <SolidColorBrush x:Key="RowHeaderBrush" Color="#F5F5F5" />
+        <SolidColorBrush x:Key="ProgressTrackBrush" Color="#E9E9E9" />
+        <SolidColorBrush x:Key="DialogBadgeBrush" Color="#F0F0F0" />
 
         <Style x:Key="CardBorderStyle" TargetType="{x:Type Border}">
             <Setter Property="Background" Value="{DynamicResource PanelBrush}" />
@@ -58,7 +65,7 @@
                 </Trigger>
                 <Trigger Property="IsPressed" Value="True">
                     <Setter Property="Background" Value="{DynamicResource PrimaryBrush}" />
-                    <Setter Property="Foreground" Value="{DynamicResource SurfaceBrush}" />
+                    <Setter Property="Foreground" Value="{DynamicResource OnPrimaryBrush}" />
                     <Setter Property="BorderBrush" Value="{DynamicResource PrimaryBrush}" />
                 </Trigger>
                 <Trigger Property="IsEnabled" Value="False">
@@ -72,7 +79,7 @@
                TargetType="{x:Type Button}"
                BasedOn="{StaticResource ActionButtonStyle}">
             <Setter Property="Background" Value="{DynamicResource PrimaryBrush}" />
-            <Setter Property="Foreground" Value="White" />
+            <Setter Property="Foreground" Value="{DynamicResource OnPrimaryBrush}" />
             <Setter Property="BorderBrush" Value="{DynamicResource PrimaryBrush}" />
             <Setter Property="FontWeight" Value="SemiBold" />
         </Style>
@@ -91,7 +98,7 @@
             <Setter Property="Padding" Value="8,6" />
             <Setter Property="VerticalContentAlignment" Value="Center" />
             <Setter Property="SelectionBrush" Value="{DynamicResource PrimaryBrush}" />
-            <Setter Property="SelectionTextBrush" Value="{DynamicResource SurfaceBrush}" />
+            <Setter Property="SelectionTextBrush" Value="{DynamicResource OnPrimaryBrush}" />
         </Style>
 
         <Style TargetType="{x:Type ComboBox}">
@@ -122,7 +129,7 @@
                                     VerticalAlignment="Center">
                                 <Path x:Name="CheckMark"
                                       Data="M 3,8 L 6.5,11.5 L 13,4.5"
-                                      Stroke="{DynamicResource SurfaceBrush}"
+                                      Stroke="{DynamicResource OnPrimaryBrush}"
                                       StrokeThickness="1.8"
                                       StrokeStartLineCap="Round"
                                       StrokeEndLineCap="Round"
@@ -171,7 +178,7 @@
                 </Trigger>
                 <Trigger Property="IsSelected" Value="True">
                     <Setter Property="Background" Value="{DynamicResource SelectedBrush}" />
-                    <Setter Property="Foreground" Value="{DynamicResource SurfaceBrush}" />
+                    <Setter Property="Foreground" Value="{DynamicResource OnPrimaryBrush}" />
                 </Trigger>
             </Style.Triggers>
         </Style>
@@ -201,7 +208,7 @@
         </Style>
 
         <Style TargetType="{x:Type DataGridColumnHeader}">
-            <Setter Property="Background" Value="#EEEEEE" />
+            <Setter Property="Background" Value="{DynamicResource ColumnHeaderBrush}" />
             <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
             <Setter Property="BorderBrush" Value="{DynamicResource PrimaryBrush}" />
             <Setter Property="BorderThickness" Value="0,0,0,1" />
@@ -210,7 +217,7 @@
         </Style>
 
         <Style TargetType="{x:Type DataGridRowHeader}">
-            <Setter Property="Background" Value="#F5F5F5" />
+            <Setter Property="Background" Value="{DynamicResource RowHeaderBrush}" />
             <Setter Property="BorderBrush" Value="{DynamicResource RowDividerBrush}" />
             <Setter Property="BorderThickness" Value="0,0,1,1" />
             <Setter Property="Cursor" Value="SizeNS" />
@@ -226,7 +233,7 @@
             <Style.Triggers>
                 <Trigger Property="IsSelected" Value="True">
                     <Setter Property="Background" Value="{DynamicResource SelectedBrush}" />
-                    <Setter Property="Foreground" Value="{DynamicResource SurfaceBrush}" />
+                    <Setter Property="Foreground" Value="{DynamicResource OnPrimaryBrush}" />
                 </Trigger>
             </Style.Triggers>
         </Style>
@@ -240,7 +247,7 @@
                 </Trigger>
                 <Trigger Property="IsSelected" Value="True">
                     <Setter Property="Background" Value="{DynamicResource SelectedBrush}" />
-                    <Setter Property="Foreground" Value="{DynamicResource SurfaceBrush}" />
+                    <Setter Property="Foreground" Value="{DynamicResource OnPrimaryBrush}" />
                 </Trigger>
             </Style.Triggers>
         </Style>

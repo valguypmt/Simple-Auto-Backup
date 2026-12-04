@@ -1,7 +1,8 @@
 <Window x:Class="SimpleAutoBackup.MainWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="Simple Auto Backup"
+        xmlns:loc="clr-namespace:SimpleAutoBackup.Services"
+        Title="{loc:Translate AppTitle}"
         Width="1160"
         Height="720"
         MinWidth="900"
@@ -31,7 +32,7 @@
             </Grid.RowDefinitions>
 
             <Border Grid.Row="0"
-                    Background="{DynamicResource PrimaryBrush}"
+                    Background="{DynamicResource HeaderBrush}"
                     CornerRadius="12"
                     Padding="14,10">
                 <Grid>
@@ -52,12 +53,12 @@
                         </Border>
                         <StackPanel>
                             <TextBlock x:Name="PageTitle"
-                                       Text="Simple Auto Backup"
+                                       Text="{loc:Translate AppTitle}"
                                        FontSize="24"
                                        FontWeight="Bold"
                                        Foreground="White" />
                             <TextBlock x:Name="PageSubtitle"
-                                       Text="Reliable backups for the folders/Files you care about"
+                                       Text="{loc:Translate AppSubtitle}"
                                        Foreground="#DDDDDD"
                                        FontSize="12"
                                        Margin="0,3,0,0" />
@@ -67,21 +68,21 @@
                     <StackPanel Orientation="Horizontal"
                                 HorizontalAlignment="Right"
                                 VerticalAlignment="Center">
-                        <Button Content="+   Create new backup job"
-                                ToolTip="Create new backup job"
+                        <Button Content="{loc:Translate CreateJob}"
+                                ToolTip="{loc:Translate CreateJob}"
                                 Style="{StaticResource ActionButtonStyle}"
                                 Height="40"
                                 Margin="0,0,9,0"
                                 Click="CreateJobButton_Click" />
                         <Button x:Name="LogsToggleButton"
-                                Content="Hide logs"
+                                Content="{loc:Translate HideLogs}"
                                 Style="{StaticResource ActionButtonStyle}"
                                 Height="40"
                                 Margin="0,0,9,0"
                                 Click="LogsToggleButton_Click" />
                         <Button x:Name="SettingsButton"
-                                Content="Settings"
-                                ToolTip="Settings"
+                                Content="{loc:Translate PreferencesTitle}"
+                                ToolTip="{loc:Translate PreferencesTitle}"
                                 Height="40"
                                 Style="{StaticResource ActionButtonStyle}"
                                 Click="SettingsButton_Click" />
@@ -95,16 +96,16 @@
                               MouseDoubleClick="JobsGrid_MouseDoubleClick"
                               PreviewKeyDown="JobsGrid_PreviewKeyDown">
                         <DataGrid.Columns>
-                            <DataGridTextColumn Header="JOB NAME"
+                            <DataGridTextColumn Header="{loc:Translate ColumnJobName}"
                                                 Binding="{Binding Name}"
                                                 Width="170" />
-                            <DataGridTextColumn Header="SOURCE"
+                            <DataGridTextColumn Header="{loc:Translate ColumnSource}"
                                                 Binding="{Binding Source}"
                                                 Width="*" />
-                            <DataGridTextColumn Header="BACKUP LOCATION"
+                            <DataGridTextColumn Header="{loc:Translate ColumnDestination}"
                                                 Binding="{Binding Destination}"
                                                 Width="*" />
-                            <DataGridTextColumn Header="NEXT BACKUP"
+                            <DataGridTextColumn Header="{loc:Translate ColumnNextBackup}"
                                                 Binding="{Binding NextBackupSummary}"
                                                 Width="140" />
                         </DataGrid.Columns>
@@ -116,16 +117,12 @@
                         <StackPanel>
                             <StackPanel Orientation="Horizontal" Margin="0,0,0,12">
                                 <Button x:Name="BackButton"
-                                        Content="‹  Back to jobs list"
+                                        Content="{loc:Translate BackToJobs}"
                                         HorizontalAlignment="Left"
                                         Height="36"
                                         Style="{StaticResource ActionButtonStyle}"
                                         Margin="0,0,8,0"
                                         Click="BackButton_Click" />
-                                <Button Content="Edit job name/locations"
-                                        Height="36"
-                                        Style="{StaticResource ActionButtonStyle}"
-                                        Click="EditJobButton_Click" />
                             </StackPanel>
                             <Border Style="{StaticResource CardBorderStyle}">
                                 <Grid>
@@ -140,64 +137,88 @@
                                         <RowDefinition Height="Auto" />
                                         <RowDefinition Height="Auto" />
                                         <RowDefinition Height="Auto" />
+                                        <RowDefinition Height="Auto" />
                                     </Grid.RowDefinitions>
 
-                                    <TextBlock x:Name="SourceLabel"
-                                               Text="SOURCE FOLDER"
+                                    <TextBlock Text="{loc:Translate ColumnJobName}"
                                                Foreground="{DynamicResource MutedBrush}"
                                                FontWeight="SemiBold"
                                                FontSize="11"
                                                Margin="0,5,12,5" />
-                                    <TextBlock x:Name="SourceValue"
-                                               Grid.Column="1"
-                                               TextWrapping="Wrap"
-                                               Margin="0,5" />
+                                    <TextBox x:Name="JobNameTextBox"
+                                             Grid.Column="1"
+                                             Margin="0,5"
+                                             MaxLength="40" />
                                     <TextBlock Grid.Row="1"
-                                               Text="BACKUP LOCATION"
+                                               Text="{loc:Translate SourceFileLabel}"
+                                               x:Name="SourceLabel"
                                                Foreground="{DynamicResource MutedBrush}"
                                                FontWeight="SemiBold"
                                                FontSize="11"
                                                Margin="0,5,12,5" />
-                                    <TextBlock x:Name="DestinationValue"
-                                               Grid.Row="1"
-                                               Grid.Column="1"
-                                               TextWrapping="Wrap"
-                                               Margin="0,5" />
+                                    <TextBox x:Name="JobSourceTextBox"
+                                             Grid.Row="1"
+                                             Grid.Column="1"
+                                             Margin="0,5" />
                                     <TextBlock Grid.Row="2"
-                                               Text="LAST BACKUP"
+                                               Text="{loc:Translate ColumnDestination}"
+                                               Foreground="{DynamicResource MutedBrush}"
+                                               FontWeight="SemiBold"
+                                               FontSize="11"
+                                               Margin="0,5,12,5" />
+                                    <TextBox x:Name="JobDestinationTextBox"
+                                             Grid.Row="2"
+                                             Grid.Column="1"
+                                             Margin="0,5" />
+                                    <TextBlock Grid.Row="3"
+                                               Text="{loc:Translate LastBackupLabel}"
                                                Foreground="{DynamicResource MutedBrush}"
                                                FontWeight="SemiBold"
                                                FontSize="11"
                                                Margin="0,5,12,5" />
                                     <TextBlock x:Name="LastRunValue"
-                                               Grid.Row="2"
+                                               Grid.Row="3"
                                                Grid.Column="1"
                                                Margin="0,5" />
-                                    <TextBlock Grid.Row="3"
-                                               Text="NEXT BACKUP"
+                                    <TextBlock Grid.Row="4"
+                                               Text="{loc:Translate ColumnNextBackup}"
                                                Foreground="{DynamicResource MutedBrush}"
                                                FontWeight="SemiBold"
                                                FontSize="11"
                                                Margin="0,5,12,5" />
                                     <TextBlock x:Name="NextBackupValue"
-                                               Grid.Row="3"
+                                               Grid.Row="4"
                                                Grid.Column="1"
                                                Margin="0,5" />
-                                    <Button x:Name="CreateBackupNowButton"
-                                            Grid.Column="2"
-                                            Grid.Row="0"
-                                            Grid.RowSpan="4"
-                                            Content="Create backup now"
-                                            Width="164"
-                                            Height="76"
-                                            FontSize="15"
-                                            HorizontalAlignment="Right"
-                                            Style="{StaticResource PrimaryButtonStyle}"
-                                            Margin="18,0,0,0"
-                                            Click="CreateBackupNowButton_Click" />
-                                    <TextBlock Grid.Row="4"
+                                    <StackPanel Grid.Column="2"
+                                                Grid.Row="0"
+                                                Grid.RowSpan="3"
+                                                VerticalAlignment="Center"
+                                                HorizontalAlignment="Right"
+                                                Margin="18,0,0,0">
+                                        <Button x:Name="CreateBackupNowButton"
+                                                Content="{loc:Translate CreateBackupNow}"
+                                                Width="164"
+                                                Height="38"
+                                                FontSize="14"
+                                                Style="{StaticResource PrimaryButtonStyle}"
+                                                Margin="0,0,0,6"
+                                                Click="CreateBackupNowButton_Click" />
+                                        <Button Content="{loc:Translate SaveChanges}"
+                                                Width="164"
+                                                Height="38"
+                                                Style="{StaticResource PrimaryButtonStyle}"
+                                                Click="SaveJobChangesButton_Click" />
+                                        <Button Content="{loc:Translate ResetChanges}"
+                                                Width="164"
+                                                Height="38"
+                                                Margin="0,6,0,0"
+                                                Style="{StaticResource ActionButtonStyle}"
+                                                Click="ResetJobChangesButton_Click" />
+                                    </StackPanel>
+                                    <TextBlock Grid.Row="5"
                                                Grid.ColumnSpan="3"
-                                               Text="Backups run only while this app is open; overdue runs start after reopening."
+                                               Text="{loc:Translate BackupRunsWhileOpen}"
                                                Foreground="{DynamicResource MutedBrush}"
                                                FontSize="11"
                                                TextWrapping="Wrap"
@@ -213,15 +234,15 @@
                                         <ColumnDefinition Width="Auto" />
                                     </Grid.ColumnDefinitions>
                                     <StackPanel Grid.Column="0" Margin="0,0,16,0">
-                                        <TextBlock Text="Backup schedule"
+                                        <TextBlock Text="{loc:Translate BackupSchedule}"
                                                    FontSize="15"
                                                    FontWeight="Bold" />
-                                        <TextBlock Text="Set how often this job backs up automatically."
+                                        <TextBlock Text="{loc:Translate ScheduleDescription}"
                                                    Foreground="{DynamicResource MutedBrush}"
                                                    FontSize="11"
                                                    TextWrapping="Wrap"
                                                    Margin="0,6,0,0" />
-                                        <TextBlock Text="Hours: 00-23. Minutes: 00-59. All zeros turns it off."
+                                        <TextBlock Text="{loc:Translate ScheduleLimits}"
                                                    Foreground="{DynamicResource MutedBrush}"
                                                    FontSize="11"
                                                    TextWrapping="Wrap"
@@ -231,7 +252,7 @@
                                                 VerticalAlignment="Center">
                                         <StackPanel Orientation="Horizontal"
                                                     VerticalAlignment="Center">
-                                            <TextBlock Text="Backup every"
+                                            <TextBlock Text="{loc:Translate BackupEvery}"
                                                        VerticalAlignment="Center"
                                                        Margin="0,0,10,0" />
                                             <TextBox x:Name="DaysTextBox"
@@ -240,7 +261,7 @@
                                                      MaxLength="6"
                                                      HorizontalContentAlignment="Center"
                                                      PreviewTextInput="ScheduleDigits_PreviewTextInput" />
-                                            <TextBlock Text="days"
+                                            <TextBlock                                             Text="{loc:Translate ScheduleDays}"
                                                        VerticalAlignment="Center"
                                                        Margin="6,0,14,0" />
                                             <TextBox x:Name="HoursTextBox"
@@ -249,7 +270,7 @@
                                                      MaxLength="2"
                                                      HorizontalContentAlignment="Center"
                                                      PreviewTextInput="ScheduleDigits_PreviewTextInput" />
-                                            <TextBlock Text="hours"
+                                            <TextBlock                                             Text="{loc:Translate ScheduleHours}"
                                                        VerticalAlignment="Center"
                                                        Margin="6,0,14,0" />
                                             <TextBox x:Name="MinutesTextBox"
@@ -258,10 +279,10 @@
                                                      MaxLength="2"
                                                      HorizontalContentAlignment="Center"
                                                      PreviewTextInput="ScheduleDigits_PreviewTextInput" />
-                                            <TextBlock Text="minutes"
+                                            <TextBlock                                             Text="{loc:Translate ScheduleMinutes}"
                                                        VerticalAlignment="Center"
                                                        Margin="6,0,10,0" />
-                                            <Button Content="Save schedule"
+                                            <Button Content="{loc:Translate SaveSchedule}"
                                                     Height="38"
                                                     Style="{StaticResource PrimaryButtonStyle}"
                                                     Click="SaveScheduleButton_Click" />
@@ -278,15 +299,15 @@
                                         <ColumnDefinition Width="Auto" />
                                     </Grid.ColumnDefinitions>
                                     <StackPanel Grid.Column="0" Margin="0,0,16,0">
-                                        <TextBlock Text="Backup slots"
+                                        <TextBlock Text="{loc:Translate BackupSlots}"
                                                    FontSize="15"
                                                    FontWeight="Bold" />
-                                        <TextBlock Text="Keep the newest automatic and manual ZIPs for this job. Oldest matching files are removed after a successful backup."
+                                        <TextBlock Text="{loc:Translate SlotsDescription}"
                                                    Foreground="{DynamicResource MutedBrush}"
                                                    FontSize="11"
                                                    TextWrapping="Wrap"
                                                    Margin="0,6,0,0" />
-                                        <TextBlock Text="Choose 1-100 slots; default is 3."
+                                        <TextBlock Text="{loc:Translate SlotsRange}"
                                                    Foreground="{DynamicResource MutedBrush}"
                                                    FontSize="11"
                                                    Margin="0,4,0,0" />
@@ -300,7 +321,7 @@
                                                  MaxLength="3"
                                                  HorizontalContentAlignment="Center"
                                                  PreviewTextInput="ScheduleDigits_PreviewTextInput" />
-                                        <Button Content="Save slots"
+                                        <Button Content="{loc:Translate SaveSlots}"
                                                 Height="38"
                                                 Margin="10,0,0,0"
                                                 Style="{StaticResource PrimaryButtonStyle}"
@@ -312,12 +333,50 @@
                             <Border Style="{StaticResource CardBorderStyle}"
                                     Margin="0,16,0,0">
                                 <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel Grid.Column="0" Margin="0,0,16,0">
+                                        <TextBlock Text="{loc:Translate ArchiveFormat}"
+                                                   FontSize="15"
+                                                   FontWeight="Bold" />
+                                        <TextBlock Text="{loc:Translate ArchiveFormatDescription}"
+                                                   Foreground="{DynamicResource MutedBrush}"
+                                                   FontSize="11"
+                                                   TextWrapping="Wrap"
+                                                   Margin="0,6,0,0" />
+                                    </StackPanel>
+                                    <StackPanel Grid.Column="1"
+                                                Orientation="Horizontal"
+                                                VerticalAlignment="Center">
+                                        <RadioButton x:Name="JobZipArchiveFormatRadioButton"
+                                                     Content="{loc:Translate FormatZip}"
+                                                     GroupName="JobArchiveFormat"
+                                                     Foreground="{DynamicResource TextBrush}"
+                                                     Margin="0,0,16,0" />
+                                        <RadioButton x:Name="JobSevenZipArchiveFormatRadioButton"
+                                                     Content="{loc:Translate Format7z}"
+                                                     GroupName="JobArchiveFormat"
+                                                     Foreground="{DynamicResource TextBrush}" />
+                                        <Button Content="{loc:Translate SaveFormat}"
+                                                Height="38"
+                                                Margin="16,0,0,0"
+                                                Style="{StaticResource PrimaryButtonStyle}"
+                                                Click="SaveArchiveFormatButton_Click" />
+                                    </StackPanel>
+                                </Grid>
+                            </Border>
+
+                            <Border Style="{StaticResource CardBorderStyle}"
+                                    Margin="0,16,0,0">
+                                <Grid>
                                     <StackPanel Margin="0,0,150,0">
-                                        <TextBlock Text="Delete this job"
+                                        <TextBlock Text="{loc:Translate DeleteJob}"
                                                    FontSize="15"
                                                    FontWeight="Bold" />
                                     </StackPanel>
-                                    <Button Content="Delete this job"
+                                    <Button Content="{loc:Translate DeleteJob}"
                                             HorizontalAlignment="Right"
                                             VerticalAlignment="Center"
                                             Style="{StaticResource PrimaryButtonStyle}"
@@ -340,7 +399,7 @@
                       ResizeBehavior="PreviousAndNext"
                       Background="{DynamicResource RowDividerBrush}"
                       Cursor="SizeWE"
-                      ToolTip="Drag to resize the job list and logs"
+                      ToolTip="{loc:Translate ResizeLogs}"
                       ShowsPreview="False" />
 
         <Border x:Name="LogsPanel"
@@ -354,16 +413,16 @@
                     <RowDefinition Height="Auto" />
                     <RowDefinition Height="*" />
                 </Grid.RowDefinitions>
-                <Border Background="{DynamicResource PrimaryBrush}"
+                <Border Background="{DynamicResource HeaderBrush}"
                         CornerRadius="12"
                         Padding="14,10">
                     <StackPanel>
-                        <TextBlock Text="Recent activity"
+                        <TextBlock Text="{loc:Translate RecentActivity}"
                                    FontSize="24"
                                    FontWeight="Bold"
                                    Foreground="White" />
                         <TextBlock x:Name="LogScopeText"
-                                   Text="Logs of all backup jobs"
+                                   Text="{loc:Translate LogsAllJobs}"
                                    Foreground="#DDDDDD"
                                    FontSize="12"
                                    Margin="0,3,0,0"
@@ -385,16 +444,16 @@
                                   HeadersVisibility="Column"
                                   BorderThickness="0">
                             <DataGrid.Columns>
-                                <DataGridTextColumn Header="Time"
+                                <DataGridTextColumn Header="{loc:Translate ColumnTime}"
                                                     Binding="{Binding DisplayTime}"
                                                     Width="110" />
-                                <DataGridTextColumn Header="Event"
+                                <DataGridTextColumn Header="{loc:Translate ColumnEvent}"
                                                     Binding="{Binding DisplayMessage}"
                                                     Width="*" />
                             </DataGrid.Columns>
                         </DataGrid>
                         <Button Grid.Row="1"
-                                Content="Clear logs"
+                                Content="{loc:Translate ClearLogs}"
                                 HorizontalAlignment="Left"
                                 Style="{StaticResource ActionButtonStyle}"
                                 Margin="8"
@@ -410,10 +469,12 @@
                    FontSize="11"
                    Foreground="{DynamicResource MutedBrush}"
                    VerticalAlignment="Center">
-            <Run Text="Made by Valguy · " />
+            <Run Text="{loc:Translate FooterMadeBy}" />
             <Hyperlink NavigateUri="https://github.com/valguypmt/simple-auto-backup"
                        RequestNavigate="OpenSourceLink_RequestNavigate"
-                       Foreground="{DynamicResource MutedBrush}">View open source</Hyperlink>
+                       Foreground="{DynamicResource MutedBrush}">
+                <Run Text="{loc:Translate FooterOpenSource}" />
+            </Hyperlink>
         </TextBlock>
     </Grid>
 </Window>

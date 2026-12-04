@@ -9,11 +9,26 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <RootNamespace>SimpleAutoBackup</RootNamespace>
     <AssemblyName>SimpleAutoBackup</AssemblyName>
+    <Version>1.1.0</Version>
+    <AssemblyVersion>1.1.0.0</AssemblyVersion>
+    <FileVersion>1.1.0.0</FileVersion>
+    <InformationalVersion>v1.1</InformationalVersion>
+    <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
+    <AssemblyTitle>Simple Auto Backup</AssemblyTitle>
+    <Company>Valguy</Company>
+    <Product>Simple Auto Backup</Product>
     <ApplicationIcon>assets\icon.ico</ApplicationIcon>
   </PropertyGroup>
   <ItemGroup>
     <Compile Remove="tests\**\*.cs" />
     <Resource Include="assets\icon.ico" />
     <Resource Include="assets\logo.png" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="SharpCompress" Version="0.50.9" />
+  </ItemGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="src\Locales\*.json"
+                      LogicalName="SimpleAutoBackup.Locales.%(Filename)%(Extension)" />
   </ItemGroup>
 </Project>

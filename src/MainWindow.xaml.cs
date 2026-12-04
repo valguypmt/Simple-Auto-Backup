@@ -33,13 +33,18 @@ public partial class MainWindow : Window
     private readonly HashSet<string> _activeBackupJobIds = new(StringComparer.Ordinal);
     private readonly System.Drawing.Icon _trayIconImage;
     private readonly Forms.NotifyIcon _trayIcon;
+    private readonly Forms.ToolStripMenuItem _trayOpenMenuItem;
+    private readonly Forms.ToolStripMenuItem _trayExitMenuItem;
 
     private AppSettings _settings;
+    private CancellationTokenSource? _activeBackupCancellation;
     private List<BackupJob> _jobs = [];
     private BackupJob? _currentJob;
     private bool _checkingScheduledBackups;
     private bool _isHiddenToTray;
     private bool _allowExit;
+    private bool _interruptedBackupsChecked;
+    private volatile bool _systemEnding;
 
     public MainWindow()
     {
@@ -64,6 +69,8 @@ public partial class MainWindow : Window
                 MessageBoxImage.Error);
             _settings = AppSettings.CreateDefault();
         }
+        LocalizationService.Instance.SetLanguage(_settings.Language);
+        ThemeService.Apply(System.Windows.Application.Current, _settings.Theme);
 
         var executablePath = Environment.ProcessPath
             ?? throw new InvalidOperationException("Could not determine the app's executable path.");
@@ -72,21 +79,23 @@ public partial class MainWindow : Window
         _trayIcon = new Forms.NotifyIcon
         {
             Icon = _trayIconImage,
-            Text = "Simple Auto Backup",
+            Text = LocalizationService.Instance["AppTitle"],
             Visible = false,
         };
         var trayMenu = new Forms.ContextMenuStrip();
-        var openMenuItem = new Forms.ToolStripMenuItem("Open Simple Auto Backup");
-        openMenuItem.Click += (_, _) => RestoreFromTray();
-        var exitMenuItem = new Forms.ToolStripMenuItem("Exit");
-        exitMenuItem.Click += (_, _) => ExitFromTray();
-        trayMenu.Items.Add(openMenuItem);
+        _trayOpenMenuItem = new Forms.ToolStripMenuItem(LocalizationService.Instance["TrayOpen"]);
+        _trayOpenMenuItem.Click += (_, _) => RestoreFromTray();
+        _trayExitMenuItem = new Forms.ToolStripMenuItem(LocalizationService.Instance["TrayExit"]);
+        _trayExitMenuItem.Click += (_, _) => ExitFromTray();
+        trayMenu.Items.Add(_trayOpenMenuItem);
         trayMenu.Items.Add(new Forms.ToolStripSeparator());
-        trayMenu.Items.Add(exitMenuItem);
+        trayMenu.Items.Add(_trayExitMenuItem);
         _trayIcon.ContextMenuStrip = trayMenu;
         _trayIcon.DoubleClick += (_, _) => RestoreFromTray();
         StateChanged += MainWindow_StateChanged;
         Closed += MainWindow_Closed;
+        SystemEvents.SessionEnding += SystemEvents_SessionEnding;
+        SystemEvents.UserPreferenceChanged += SystemEvents_UserPreferenceChanged;
 
         if (_settings.StartWithWindows)
         {
@@ -215,8 +224,8 @@ public partial class MainWindow : Window
             .OrderByDescending(row => row.SortTime)
             .ToList();
         LogScopeText.Text = _currentJob is not null
-            ? $"Logs of this job ({_currentJob.Name})"
-            : "Logs of all backup jobs";
+            ? LocalizationService.Instance.Format("LogsThisJob", _currentJob.Name)
+            : LocalizationService.Instance["LogsAllJobs"];
         if (errors.Count > 0)
         {
             MessageBox.Show(
@@ -263,10 +272,15 @@ public partial class MainWindow : Window
         HomePanel.Visibility = Visibility.Collapsed;
         DetailsPanel.Visibility = Visibility.Visible;
         PageTitle.Text = job.Name;
-        PageSubtitle.Text = $"Created {FormatCreatedAt(job.CreatedAt)}";
-        SourceLabel.Text = job.SourceIsFile ? "SOURCE FILE" : "SOURCE FOLDER";
-        SourceValue.Text = job.Source;
-        DestinationValue.Text = job.Destination;
+        PageSubtitle.Text = LocalizationService.Instance.Format(
+            "CreatedAt",
+            FormatCreatedAt(job.CreatedAt));
+        SourceLabel.Text = LocalizationService.Instance[
+            job.SourceIsFile ? "SourceFileLabel" : "SourceFolderLabel"];
+        SetJobArchiveFormatSelection(job.ArchiveFormat);
+        JobNameTextBox.Text = job.Name;
+        JobSourceTextBox.Text = job.Source;
+        JobDestinationTextBox.Text = job.Destination;
         LastRunValue.Text = FormatLastRun(job.LastRun);
 
         DaysTextBox.Text = job.Schedule.Days.ToString("00", CultureInfo.InvariantCulture);
@@ -277,13 +291,21 @@ public partial class MainWindow : Window
         RefreshLogs();
     }
 
+    private void SetJobArchiveFormatSelection(string archiveFormat)
+    {
+        JobSevenZipArchiveFormatRadioButton.IsChecked =
+            archiveFormat == BackupJob.SevenZipArchiveFormat;
+        JobZipArchiveFormatRadioButton.IsChecked =
+            archiveFormat != BackupJob.SevenZipArchiveFormat;
+    }
+
     private void ShowJobs()
     {
         _currentJob = null;
         HomePanel.Visibility = Visibility.Visible;
         DetailsPanel.Visibility = Visibility.Collapsed;
-        PageTitle.Text = "Simple Auto Backup";
-        PageSubtitle.Text = "Reliable backups for the folders you care about";
+        PageTitle.Text = LocalizationService.Instance["AppTitle"];
+        PageSubtitle.Text = LocalizationService.Instance["AppSubtitle"];
         LoadJobs();
     }
 
@@ -338,14 +360,6 @@ public partial class MainWindow : Window
         }
     }
 
-    private void EditJobButton_Click(object sender, RoutedEventArgs e)
-    {
-        if (_currentJob is { } job && EditJob(job))
-        {
-            ShowJobDetails(job);
-        }
-    }
-
     private bool EditJob(BackupJob job)
     {
         var dialog = new CreateJobWindow(job) { Owner = this };
@@ -354,31 +368,54 @@ public partial class MainWindow : Window
             return false;
         }
 
+        return SaveJobEdits(
+            job,
+            dialog.JobName,
+            dialog.SourcePath,
+            dialog.DestinationFolder,
+            dialog.SourceIsFile,
+            dialog.ArchiveFormat);
+    }
+
+    private bool SaveJobEdits(
+        BackupJob job,
+        string name,
+        string source,
+        string destination,
+        bool sourceIsFile,
+        string archiveFormat)
+    {
         var changedItems = new List<string>();
-        var nameChanged = !string.Equals(job.Name, dialog.JobName, StringComparison.Ordinal);
+        var nameChanged = !string.Equals(job.Name, name, StringComparison.Ordinal);
         if (nameChanged)
         {
             changedItems.Add("job name");
         }
 
-        if (job.SourceIsFile != dialog.SourceIsFile
-            || !string.Equals(job.Source, dialog.SourcePath, StringComparison.OrdinalIgnoreCase)
+        if (job.SourceIsFile != sourceIsFile
+            || !string.Equals(job.Source, source, StringComparison.OrdinalIgnoreCase)
             || !string.Equals(
                 job.Destination,
-                dialog.DestinationFolder,
+                destination,
                 StringComparison.OrdinalIgnoreCase))
         {
             changedItems.Add("source/backup locations");
+        }
+
+        if (!string.Equals(job.ArchiveFormat, archiveFormat, StringComparison.Ordinal))
+        {
+            changedItems.Add("archive format");
         }
 
         try
         {
             _dataService.UpdateJob(
                 job,
-                dialog.JobName,
-                dialog.SourcePath,
-                dialog.DestinationFolder,
-                dialog.SourceIsFile);
+                name,
+                source,
+                destination,
+                sourceIsFile,
+                archiveFormat);
         }
         catch (Exception error) when (
             error is IOException or UnauthorizedAccessException or InvalidDataException)
@@ -386,7 +423,7 @@ public partial class MainWindow : Window
             MessageBox.Show(
                 this,
                 $"Could not update the backup job: {error.Message}",
-                "Edit job error",
+                "Job update error",
                 MessageBoxButton.OK,
                 MessageBoxImage.Error);
             return false;
@@ -416,9 +453,134 @@ public partial class MainWindow : Window
         return true;
     }
 
+    private void SaveJobChangesButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (_currentJob is not { } job)
+        {
+            return;
+        }
+
+        var name = JobNameTextBox.Text.Trim();
+        if (name.Length < BackupJob.MinimumNameLength
+            || name.Length > BackupJob.MaximumNameLength)
+        {
+            MessageBox.Show(
+                this,
+                $"Choose a job name between {BackupJob.MinimumNameLength} and "
+                    + $"{BackupJob.MaximumNameLength} characters long.",
+                "Check job name",
+                MessageBoxButton.OK,
+                MessageBoxImage.Warning);
+            JobNameTextBox.Focus();
+            JobNameTextBox.SelectAll();
+            return;
+        }
+
+        if (!PathValidation.TryGetFullPath(JobSourceTextBox.Text.Trim(), out var sourcePath))
+        {
+            MessageBox.Show(
+                this,
+                "Enter a valid absolute path for the source file or folder.",
+                "Invalid source path",
+                MessageBoxButton.OK,
+                MessageBoxImage.Warning);
+            JobSourceTextBox.Focus();
+            JobSourceTextBox.SelectAll();
+            return;
+        }
+
+        var sourceExists = job.SourceIsFile
+            ? File.Exists(sourcePath)
+            : Directory.Exists(sourcePath);
+        if (!sourceExists)
+        {
+            var sourceType = SourceTypeName(job);
+            MessageBox.Show(
+                this,
+                $"The source {sourceType} doesn't exist. Choose an existing {sourceType}.",
+                $"Source {sourceType} not found",
+                MessageBoxButton.OK,
+                MessageBoxImage.Warning);
+            JobSourceTextBox.Focus();
+            JobSourceTextBox.SelectAll();
+            return;
+        }
+
+        if (!PathValidation.TryGetFullPath(
+                JobDestinationTextBox.Text.Trim(),
+                out var destinationPath))
+        {
+            MessageBox.Show(
+                this,
+                "Enter a valid absolute path for the backup location, such as C:\\Backups.",
+                "Invalid backup location",
+                MessageBoxButton.OK,
+                MessageBoxImage.Warning);
+            JobDestinationTextBox.Focus();
+            JobDestinationTextBox.SelectAll();
+            return;
+        }
+
+        if (File.Exists(destinationPath))
+        {
+            MessageBox.Show(
+                this,
+                "The backup location points to a file. Choose a folder instead.",
+                "Invalid backup location",
+                MessageBoxButton.OK,
+                MessageBoxImage.Warning);
+            JobDestinationTextBox.Focus();
+            JobDestinationTextBox.SelectAll();
+            return;
+        }
+
+        if (!Directory.Exists(destinationPath))
+        {
+            var answer = MessageBox.Show(
+                this,
+                $"The backup location doesn't exist:{Environment.NewLine}{destinationPath}"
+                    + $"{Environment.NewLine}{Environment.NewLine}Create it now?",
+                "Create backup folder",
+                MessageBoxButton.YesNo,
+                MessageBoxImage.Question);
+            if (answer != MessageBoxResult.Yes)
+            {
+                return;
+            }
+        }
+
+        var archiveFormat = JobSevenZipArchiveFormatRadioButton.IsChecked == true
+            ? BackupJob.SevenZipArchiveFormat
+            : BackupJob.ZipArchiveFormat;
+        if (SaveJobEdits(
+                job,
+                name,
+                sourcePath,
+                destinationPath,
+                job.SourceIsFile,
+                job.ArchiveFormat))
+        {
+            ShowJobDetails(job);
+            SetJobArchiveFormatSelection(archiveFormat);
+        }
+    }
+
+    private void ResetJobChangesButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (_currentJob is not { } job)
+        {
+            return;
+        }
+
+        JobNameTextBox.Text = job.Name;
+        JobSourceTextBox.Text = job.Source;
+        JobDestinationTextBox.Text = job.Destination;
+        SetJobArchiveFormatSelection(job.ArchiveFormat);
+    }
+
     private void CreateJobButton_Click(object sender, RoutedEventArgs e)
     {
-        var dialog = new CreateJobWindow { Owner = this };
+        var dialog = new CreateJobWindow(_settings.DefaultArchiveFormat) { Owner = this };
         if (dialog.ShowDialog() != true)
         {
             return;
@@ -437,7 +599,8 @@ public partial class MainWindow : Window
                     Hours = _settings.DefaultScheduleHours,
                     Minutes = _settings.DefaultScheduleMinutes,
                 },
-                sourceIsFile: dialog.SourceIsFile);
+                sourceIsFile: dialog.SourceIsFile,
+                archiveFormat: dialog.ArchiveFormat);
             LoadJobs();
         }
         catch (Exception error) when (
@@ -693,6 +856,60 @@ public partial class MainWindow : Window
         RefreshLogs();
     }
 
+    private void SaveArchiveFormatButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (_currentJob is not { } job)
+        {
+            return;
+        }
+
+        var archiveFormat = JobSevenZipArchiveFormatRadioButton.IsChecked == true
+            ? BackupJob.SevenZipArchiveFormat
+            : BackupJob.ZipArchiveFormat;
+        if (archiveFormat == job.ArchiveFormat)
+        {
+            return;
+        }
+
+        var oldArchiveFormat = job.ArchiveFormat;
+        job.ArchiveFormat = archiveFormat;
+        try
+        {
+            _dataService.SaveJob(job);
+        }
+        catch (Exception error) when (
+            error is IOException or UnauthorizedAccessException or InvalidDataException)
+        {
+            job.ArchiveFormat = oldArchiveFormat;
+            SetJobArchiveFormatSelection(oldArchiveFormat);
+            MessageBox.Show(
+                this,
+                $"Could not save the archive format: {error.Message}",
+                "Archive format error",
+                MessageBoxButton.OK,
+                MessageBoxImage.Error);
+            return;
+        }
+
+        try
+        {
+            var displayFormat = archiveFormat == BackupJob.SevenZipArchiveFormat ? "7z" : "ZIP";
+            _dataService.RecordLog(job.Id, $"Archive format changed to {displayFormat}.");
+        }
+        catch (Exception error) when (
+            error is IOException or UnauthorizedAccessException or InvalidDataException)
+        {
+            MessageBox.Show(
+                this,
+                $"The archive format was saved, but its log could not be saved: {error.Message}",
+                "Archive format log error",
+                MessageBoxButton.OK,
+                MessageBoxImage.Error);
+        }
+
+        RefreshLogs();
+    }
+
     private void ScheduleDigits_PreviewTextInput(object sender, TextCompositionEventArgs e)
     {
         e.Handled = e.Text.Any(character => !char.IsDigit(character));
@@ -700,6 +917,11 @@ public partial class MainWindow : Window
 
     private void MainWindow_Closing(object? sender, CancelEventArgs e)
     {
+        if (_systemEnding)
+        {
+            return;
+        }
+
         if (_allowExit)
         {
             if (_activeBackupJobIds.Count > 0)
@@ -739,6 +961,12 @@ public partial class MainWindow : Window
                 MessageBoxButton.OK,
                 MessageBoxImage.Information);
         }
+    }
+
+    private void SystemEvents_SessionEnding(object? sender, SessionEndingEventArgs e)
+    {
+        _systemEnding = true;
+        _activeBackupCancellation?.Cancel();
     }
 
     private void MainWindow_StateChanged(object? sender, EventArgs e)
@@ -812,6 +1040,8 @@ public partial class MainWindow : Window
 
     private void MainWindow_Closed(object? sender, EventArgs e)
     {
+        SystemEvents.SessionEnding -= SystemEvents_SessionEnding;
+        SystemEvents.UserPreferenceChanged -= SystemEvents_UserPreferenceChanged;
         _nextBackupTimer.Stop();
         _trayIcon.Visible = false;
         _trayIcon.ContextMenuStrip?.Dispose();
@@ -819,13 +1049,52 @@ public partial class MainWindow : Window
         _trayIconImage.Dispose();
     }
 
+    private void SystemEvents_UserPreferenceChanged(
+        object? sender,
+        UserPreferenceChangedEventArgs e)
+    {
+        if (_settings.Theme == AppSettings.SystemTheme)
+        {
+            Dispatcher.BeginInvoke(new Action(() =>
+                ThemeService.Apply(System.Windows.Application.Current, _settings.Theme)));
+        }
+    }
+
     private async void CreateBackupNowButton_Click(object sender, RoutedEventArgs e)
     {
         if (_currentJob is { } job)
         {
+            if (HasUnsavedJobChanges(job))
+            {
+                MessageBox.Show(
+                    this,
+                    "Save your job changes before creating a backup.",
+                    "Unsaved changes",
+                    MessageBoxButton.OK,
+                    MessageBoxImage.Warning);
+                return;
+            }
+
             await RunBackupAsync(job, isScheduled: false);
         }
     }
+
+    private bool HasUnsavedJobChanges(BackupJob job) =>
+        !string.Equals(JobNameTextBox.Text.Trim(), job.Name, StringComparison.Ordinal)
+        || !string.Equals(
+            JobSourceTextBox.Text.Trim(),
+            job.Source,
+            StringComparison.OrdinalIgnoreCase)
+        || !string.Equals(
+            JobDestinationTextBox.Text.Trim(),
+            job.Destination,
+            StringComparison.OrdinalIgnoreCase)
+        || !string.Equals(
+            JobSevenZipArchiveFormatRadioButton.IsChecked == true
+                ? BackupJob.SevenZipArchiveFormat
+                : BackupJob.ZipArchiveFormat,
+            job.ArchiveFormat,
+            StringComparison.Ordinal);
 
     private async void ScheduleTimer_Tick(object? sender, EventArgs e)
     {
@@ -923,7 +1192,7 @@ public partial class MainWindow : Window
             {
                 originalContent = CreateBackupNowButton.Content;
                 CreateBackupNowButton.IsEnabled = false;
-                CreateBackupNowButton.Content = "Creating backup...";
+                CreateBackupNowButton.Content = LocalizationService.Instance["CreatingBackup"];
                 DetailsPanel.IsEnabled = false;
             }
 
@@ -934,7 +1203,11 @@ public partial class MainWindow : Window
             }
             catch (OperationCanceledException)
             {
-                RecordBackupCancelled(job, isScheduled);
+                if (!_systemEnding)
+                {
+                    RecordBackupCancelled(job, isScheduled);
+                }
+
                 return;
             }
             catch (Exception error) when (
@@ -1067,6 +1340,12 @@ public partial class MainWindow : Window
         bool isScheduled)
     {
         using var cancellationSource = new CancellationTokenSource();
+        _activeBackupCancellation = cancellationSource;
+        if (_systemEnding)
+        {
+            cancellationSource.Cancel();
+        }
+
         var progressWindow = new BackupProgressWindow(job.Name)
         {
             Owner = this,
@@ -1087,6 +1366,11 @@ public partial class MainWindow : Window
         }
         finally
         {
+            if (ReferenceEquals(_activeBackupCancellation, cancellationSource))
+            {
+                _activeBackupCancellation = null;
+            }
+
             if (progressWindow.IsVisible)
             {
                 progressWindow.CloseAfterBackup();
@@ -1234,7 +1518,7 @@ public partial class MainWindow : Window
         var nextBackup = GetNextBackupTime(job);
         if (nextBackup is null)
         {
-            NextBackupValue.Text = "Not scheduled";
+            NextBackupValue.Text = LocalizationService.Instance["NextBackupNotScheduled"];
             return;
         }
 
@@ -1248,8 +1532,10 @@ public partial class MainWindow : Window
         var countdown = days > 0
             ? $"{days}d {remaining.Hours:00}:{remaining.Minutes:00}:{remaining.Seconds:00}"
             : $"{(int)remaining.TotalHours:00}:{remaining.Minutes:00}:{remaining.Seconds:00}";
-        NextBackupValue.Text =
-            $"{countdown} remaining (at {nextBackup.Value.ToLocalTime():yyyy-MM-dd HH:mm})";
+        NextBackupValue.Text = LocalizationService.Instance.Format(
+            "NextBackupRemaining",
+            countdown,
+            nextBackup.Value.ToLocalTime().ToString("yyyy-MM-dd HH:mm", CultureInfo.CurrentCulture));
     }
 
     private static DateTimeOffset? GetNextBackupTime(BackupJob job) =>
@@ -1280,7 +1566,7 @@ public partial class MainWindow : Window
     {
         if (string.IsNullOrWhiteSpace(lastRun))
         {
-            return "Never";
+            return LocalizationService.Instance["Never"];
         }
 
         return DateTimeOffset.TryParse(
@@ -1314,7 +1600,7 @@ public partial class MainWindow : Window
             SplitterColumn.Width = new GridLength(6);
             LogsPanel.Visibility = Visibility.Visible;
             LogSplitter.Visibility = Visibility.Visible;
-            LogsToggleButton.Content = "Hide logs";
+            LogsToggleButton.Content = LocalizationService.Instance["HideLogs"];
         }
         else
         {
@@ -1323,7 +1609,7 @@ public partial class MainWindow : Window
             SplitterColumn.Width = new GridLength(0);
             LogsPanel.Visibility = Visibility.Collapsed;
             LogSplitter.Visibility = Visibility.Collapsed;
-            LogsToggleButton.Content = "Show logs";
+            LogsToggleButton.Content = LocalizationService.Instance["ShowLogs"];
         }
     }
 
@@ -1350,14 +1636,13 @@ public partial class MainWindow : Window
 
     private void SettingsButton_Click(object sender, RoutedEventArgs e)
     {
-        var dialog = new SettingsWindow(_settings) { Owner = this };
-        if (dialog.ShowDialog() != true)
-        {
-            return;
-        }
+        var dialog = new SettingsWindow(_settings, TryApplySettings) { Owner = this };
+        dialog.ShowDialog();
+    }
 
+    private bool TryApplySettings(AppSettings updatedSettings)
+    {
         var previousSettings = _settings;
-        var updatedSettings = dialog.Settings;
         var startupSettingChanged =
             updatedSettings.StartWithWindows != previousSettings.StartWithWindows;
         if (startupSettingChanged)
@@ -1378,7 +1663,7 @@ public partial class MainWindow : Window
                     "Startup setting error",
                     MessageBoxButton.OK,
                     MessageBoxImage.Error);
-                return;
+                return false;
             }
         }
 
@@ -1407,10 +1692,35 @@ public partial class MainWindow : Window
                 }
             }
 
-            return;
+            return false;
         }
 
+        ThemeService.Apply(System.Windows.Application.Current, _settings.Theme);
+        LocalizationService.Instance.SetLanguage(_settings.Language);
+        RefreshLocalizedText();
         ApplyLogsVisibility();
+        return true;
+    }
+
+    private void RefreshLocalizedText()
+    {
+        _trayIcon.Text = LocalizationService.Instance["AppTitle"];
+        _trayOpenMenuItem.Text = LocalizationService.Instance["TrayOpen"];
+        _trayExitMenuItem.Text = LocalizationService.Instance["TrayExit"];
+        if (_currentJob is { } job)
+        {
+            PageSubtitle.Text = LocalizationService.Instance.Format(
+                "CreatedAt",
+                FormatCreatedAt(job.CreatedAt));
+            SourceLabel.Text = LocalizationService.Instance[
+                job.SourceIsFile ? "SourceFileLabel" : "SourceFolderLabel"];
+        }
+
+        LogScopeText.Text = _currentJob is not null
+            ? LocalizationService.Instance.Format("LogsThisJob", _currentJob.Name)
+            : LocalizationService.Instance["LogsAllJobs"];
+        UpdateNextBackupCountdown();
+        RefreshLogs();
     }
 
     private static void SetWindowsStartupRegistration(bool enabled)
@@ -1459,6 +1769,22 @@ public partial class MainWindow : Window
     private void Window_Loaded(object sender, RoutedEventArgs e)
     {
         ApplyLogsVisibility();
+        if (!_interruptedBackupsChecked)
+        {
+            _interruptedBackupsChecked = true;
+            var cleanupWarnings = _dataService.CleanupInterruptedBackups(_jobs);
+            if (cleanupWarnings.Count > 0)
+            {
+                MessageBox.Show(
+                    this,
+                    "Some unfinished backup files could not be removed:"
+                        + $"{Environment.NewLine}{string.Join(Environment.NewLine, cleanupWarnings)}",
+                    "Interrupted backup cleanup",
+                    MessageBoxButton.OK,
+                    MessageBoxImage.Warning);
+            }
+        }
+
         if (_settings.MinimizeOnLaunch)
         {
             WindowState = System.Windows.WindowState.Minimized;

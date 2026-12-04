@@ -50,6 +50,21 @@ public sealed class AppSettingsService
 
     private static void Validate(AppSettings settings)
     {
+        if (settings.Theme is not (
+                AppSettings.SystemTheme or AppSettings.LightTheme or AppSettings.DarkTheme))
+        {
+            throw new InvalidDataException("setting.json has an invalid theme value.");
+        }
+
+        if (settings.Language is not (
+                AppSettings.EnglishLanguage
+                or AppSettings.VietnameseLanguage
+                or AppSettings.SpanishLanguage
+                or AppSettings.ChineseLanguage))
+        {
+            throw new InvalidDataException("setting.json has an invalid language value.");
+        }
+
         if (settings.LogsWidth < 220)
         {
             throw new InvalidDataException("setting.json has an invalid logs_width value.");
@@ -59,6 +74,12 @@ public sealed class AppSettingsService
             || settings.DefaultBackupSlots > BackupJob.MaximumBackupSlots)
         {
             throw new InvalidDataException("setting.json has an invalid default_backup_slots value.");
+        }
+
+        if (settings.DefaultArchiveFormat is not (
+                BackupJob.ZipArchiveFormat or BackupJob.SevenZipArchiveFormat))
+        {
+            throw new InvalidDataException("setting.json has an invalid default_archive_format value.");
         }
 
         if (settings.DefaultScheduleDays < 0

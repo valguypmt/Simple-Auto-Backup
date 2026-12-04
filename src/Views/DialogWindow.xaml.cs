@@ -1,5 +1,6 @@
 using System.Windows;
 using System.Windows.Media;
+using SimpleAutoBackup.Services;
 
 namespace SimpleAutoBackup.Views;
 
@@ -16,6 +17,8 @@ public partial class AppDialogWindow : Window
     {
         InitializeComponent();
         _buttons = buttons;
+        title = LocalizationService.Instance.TranslateText(title);
+        message = LocalizationService.Instance.TranslateText(message);
         Title = title;
         DialogTitleText.Text = title;
         DialogMessageText.Text = message;
@@ -24,10 +27,10 @@ public partial class AppDialogWindow : Window
         if (buttons == MessageBoxButton.YesNo)
         {
             Result = MessageBoxResult.No;
-            SecondaryButton.Content = "No";
+            SecondaryButton.Content = LocalizationService.Instance["No"];
             SecondaryButton.IsDefault = true;
             SecondaryButton.IsCancel = true;
-            PrimaryButton.Content = "Yes";
+            PrimaryButton.Content = LocalizationService.Instance["Yes"];
         }
         else if (buttons == MessageBoxButton.OK)
         {
@@ -47,15 +50,17 @@ public partial class AppDialogWindow : Window
         InitializeComponent();
         _buttons = MessageBoxButton.OK;
         _isMissingSourceDialog = true;
+        title = LocalizationService.Instance.TranslateText(title);
+        message = LocalizationService.Instance.TranslateText(message);
         Title = title;
         DialogTitleText.Text = title;
         DialogMessageText.Text = message;
         SetIcon(image);
 
         DeleteButton.Visibility = Visibility.Visible;
-        SecondaryButton.Content = "Cancel";
+        SecondaryButton.Content = LocalizationService.Instance["ButtonCancel"];
         SecondaryButton.IsCancel = true;
-        PrimaryButton.Content = "Edit source";
+        PrimaryButton.Content = LocalizationService.Instance["EditSource"];
         PrimaryButton.IsDefault = true;
     }
 

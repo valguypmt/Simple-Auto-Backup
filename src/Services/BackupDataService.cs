@@ -2,6 +2,9 @@ using System.Globalization;
 using System.Diagnostics;
 using System.IO.Compression;
 using System.Text.Json;
+using SharpCompress.Common;
+using SharpCompress.Writers;
+using SharpCompress.Writers.SevenZip;
 using SimpleAutoBackup.Models;
 
 namespace SimpleAutoBackup.Services;
@@ -31,6 +34,76 @@ public sealed class BackupDataService
 
     public BackupJob LoadJob(string jobId) => ReadJob(GetJobPath(jobId));
 
+    public IReadOnlyList<string> CleanupInterruptedBackups(IEnumerable<BackupJob> jobs)
+    {
+        var warnings = new List<string>();
+        var destinations = jobs
+            .Select(job => job.Destination)
+            .Where(destination => !string.IsNullOrWhiteSpace(destination))
+            .Distinct(StringComparer.OrdinalIgnoreCase);
+
+        foreach (var destination in destinations)
+        {
+            if (!Directory.Exists(destination))
+            {
+                continue;
+            }
+
+            try
+            {
+                foreach (var path in Directory.EnumerateFiles(
+                             destination,
+                             "*.tmp",
+                             SearchOption.TopDirectoryOnly))
+                {
+                    if (!IsInterruptedBackupTemporaryFile(path))
+                    {
+                        continue;
+                    }
+
+                    try
+                    {
+                        using var stream = new FileStream(
+                            path,
+                            FileMode.Open,
+                            FileAccess.ReadWrite,
+                            FileShare.None);
+                    }
+                    catch (IOException)
+                    {
+                        continue;
+                    }
+                    catch (UnauthorizedAccessException error)
+                    {
+                        warnings.Add($"{Path.GetFileName(path)}: {error.Message}");
+                        continue;
+                    }
+
+                    try
+                    {
+                        File.Delete(path);
+                    }
+                    catch (Exception error) when (
+                        error is IOException
+                            or UnauthorizedAccessException
+                            or System.Security.SecurityException)
+                    {
+                        warnings.Add($"{Path.GetFileName(path)}: {error.Message}");
+                    }
+                }
+            }
+            catch (Exception error) when (
+                error is IOException
+                    or UnauthorizedAccessException
+                    or System.Security.SecurityException)
+            {
+                warnings.Add($"{destination}: {error.Message}");
+            }
+        }
+
+        return warnings;
+    }
+
     public BackupArchiveResult CreateBackupArchive(
         BackupJob job,
         bool isAutomatic,
@@ -43,6 +116,11 @@ public sealed class BackupDataService
             throw new InvalidDataException(
                 $"Backup slots must be between {BackupJob.MinimumBackupSlots} "
                 + $"and {BackupJob.MaximumBackupSlots}.");
+        }
+
+        if (!IsSupportedArchiveFormat(job.ArchiveFormat))
+        {
+            throw new InvalidDataException("The job has an unsupported archive format.");
         }
 
         if (string.IsNullOrWhiteSpace(job.Source) || !SourceExists(job.Source, job.SourceIsFile))
@@ -102,75 +180,38 @@ public sealed class BackupDataService
         var timestamp = DateTime.Now.ToString("yyyy-MM-dd-HH-mm-ss", CultureInfo.InvariantCulture);
         var backupType = isAutomatic ? "auto" : "manual";
         var fileStem = $"{backupType}-{safeJobName}-{timestamp}";
-        var archivePath = Path.Combine(destination, $"{fileStem}.zip");
+        var archiveExtension = GetArchiveExtension(job.ArchiveFormat);
+        var archivePath = Path.Combine(destination, $"{fileStem}{archiveExtension}");
         var suffix = 2;
         while (File.Exists(archivePath))
         {
-            archivePath = Path.Combine(destination, $"{fileStem}-{suffix++}.zip");
+            archivePath = Path.Combine(destination, $"{fileStem}-{suffix++}{archiveExtension}");
         }
 
         var temporaryPath = Path.Combine(destination, $".{Guid.NewGuid():N}.tmp");
         try
         {
-            using (var archive = ZipFile.Open(temporaryPath, ZipArchiveMode.Create))
+            if (job.ArchiveFormat == BackupJob.ZipArchiveFormat)
             {
-                var buffer = new byte[1024 * 1024];
-                var processedBytes = 0L;
-                var lastProgressAt = Stopwatch.GetTimestamp();
-                var sourceDirectoryName = Path.GetFileName(source);
-                for (var index = 0; index < sourceFiles.Count; index++)
-                {
-                    cancellationToken.ThrowIfCancellationRequested();
-                    var sourceFile = sourceFiles[index];
-                    var entryName = job.SourceIsFile
-                        ? Path.GetFileName(sourceFile.Path)
-                        : Path.Combine(
-                            sourceDirectoryName,
-                            Path.GetRelativePath(source, sourceFile.Path));
-                    entryName = entryName
-                        .Replace(Path.DirectorySeparatorChar, '/')
-                        .Replace(Path.AltDirectorySeparatorChar, '/');
-
-                    var entry = archive.CreateEntry(entryName, CompressionLevel.Optimal);
-                    entry.LastWriteTime = new DateTimeOffset(File.GetLastWriteTime(sourceFile.Path));
-                    entry.ExternalAttributes = (int)File.GetAttributes(sourceFile.Path);
-                    using var input = new FileStream(
-                        sourceFile.Path,
-                        FileMode.Open,
-                        FileAccess.Read,
-                        FileShare.Read,
-                        buffer.Length,
-                        FileOptions.SequentialScan);
-                    using var output = entry.Open();
-                    int bytesRead;
-                    while ((bytesRead = input.Read(buffer, 0, buffer.Length)) > 0)
-                    {
-                        cancellationToken.ThrowIfCancellationRequested();
-                        output.Write(buffer, 0, bytesRead);
-                        processedBytes = checked(processedBytes + bytesRead);
-                        if (Stopwatch.GetElapsedTime(lastProgressAt)
-                            >= TimeSpan.FromMilliseconds(150))
-                        {
-                            progress?.Report(new BackupProgress(
-                                processedBytes,
-                                totalBytes,
-                                Path.GetFileName(sourceFile.Path)));
-                            lastProgressAt = Stopwatch.GetTimestamp();
-                        }
-                    }
-
-                    if (Stopwatch.GetElapsedTime(lastProgressAt) >= TimeSpan.FromMilliseconds(150)
-                        || index == sourceFiles.Count - 1)
-                    {
-                        progress?.Report(new BackupProgress(
-                            processedBytes,
-                            totalBytes,
-                            Path.GetFileName(sourceFile.Path)));
-                        lastProgressAt = Stopwatch.GetTimestamp();
-                    }
-                }
-
-                progress?.Report(new BackupProgress(totalBytes, totalBytes, "Finalizing backup archive..."));
+                WriteZipArchive(
+                    temporaryPath,
+                    source,
+                    job.SourceIsFile,
+                    sourceFiles,
+                    totalBytes,
+                    progress,
+                    cancellationToken);
+            }
+            else
+            {
+                WriteSevenZipArchive(
+                    temporaryPath,
+                    source,
+                    job.SourceIsFile,
+                    sourceFiles,
+                    totalBytes,
+                    progress,
+                    cancellationToken);
             }
 
             cancellationToken.ThrowIfCancellationRequested();
@@ -193,6 +234,141 @@ public sealed class BackupDataService
             archivePath,
             cleanupResult.DeletedArchives,
             cleanupResult.Warnings);
+    }
+
+    private static void WriteZipArchive(
+        string temporaryPath,
+        string source,
+        bool sourceIsFile,
+        IReadOnlyList<BackupSourceFile> sourceFiles,
+        long totalBytes,
+        IProgress<BackupProgress>? progress,
+        CancellationToken cancellationToken)
+    {
+        using var archive = ZipFile.Open(temporaryPath, ZipArchiveMode.Create);
+        var buffer = new byte[1024 * 1024];
+        var processedBytes = 0L;
+        var lastProgressAt = Stopwatch.GetTimestamp();
+        var sourceDirectoryName = Path.GetFileName(source);
+        for (var index = 0; index < sourceFiles.Count; index++)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            var sourceFile = sourceFiles[index];
+            var entryName = GetArchiveEntryName(source, sourceIsFile, sourceFile.Path, sourceDirectoryName);
+            var entry = archive.CreateEntry(entryName, CompressionLevel.Optimal);
+            entry.LastWriteTime = new DateTimeOffset(File.GetLastWriteTime(sourceFile.Path));
+            entry.ExternalAttributes = (int)File.GetAttributes(sourceFile.Path);
+            using var input = new FileStream(
+                sourceFile.Path,
+                FileMode.Open,
+                FileAccess.Read,
+                FileShare.Read,
+                buffer.Length,
+                FileOptions.SequentialScan);
+            using var output = entry.Open();
+            int bytesRead;
+            while ((bytesRead = input.Read(buffer, 0, buffer.Length)) > 0)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                output.Write(buffer, 0, bytesRead);
+                processedBytes = checked(processedBytes + bytesRead);
+                if (Stopwatch.GetElapsedTime(lastProgressAt) >= TimeSpan.FromMilliseconds(150))
+                {
+                    progress?.Report(new BackupProgress(
+                        processedBytes,
+                        totalBytes,
+                        Path.GetFileName(sourceFile.Path)));
+                    lastProgressAt = Stopwatch.GetTimestamp();
+                }
+            }
+
+            if (Stopwatch.GetElapsedTime(lastProgressAt) >= TimeSpan.FromMilliseconds(150)
+                || index == sourceFiles.Count - 1)
+            {
+                progress?.Report(new BackupProgress(
+                    processedBytes,
+                    totalBytes,
+                    Path.GetFileName(sourceFile.Path)));
+                lastProgressAt = Stopwatch.GetTimestamp();
+            }
+        }
+
+        progress?.Report(new BackupProgress(totalBytes, totalBytes, "Finalizing backup archive..."));
+    }
+
+    private static void WriteSevenZipArchive(
+        string temporaryPath,
+        string source,
+        bool sourceIsFile,
+        IReadOnlyList<BackupSourceFile> sourceFiles,
+        long totalBytes,
+        IProgress<BackupProgress>? progress,
+        CancellationToken cancellationToken)
+    {
+        using var archiveStream = new FileStream(
+            temporaryPath,
+            FileMode.CreateNew,
+            FileAccess.ReadWrite,
+            FileShare.None);
+        using var writer = WriterFactory.OpenWriter(
+            archiveStream,
+            ArchiveType.SevenZip,
+            new SevenZipWriterOptions(CompressionType.LZMA2)
+            {
+                CompressHeader = true,
+            });
+
+        var sourceDirectoryName = Path.GetFileName(source);
+        var processedBytes = 0L;
+        var lastProgressAt = Stopwatch.GetTimestamp();
+        void ReportProgress(string currentFile, bool force)
+        {
+            if (!force && Stopwatch.GetElapsedTime(lastProgressAt) < TimeSpan.FromMilliseconds(150))
+            {
+                return;
+            }
+
+            progress?.Report(new BackupProgress(processedBytes, totalBytes, currentFile));
+            lastProgressAt = Stopwatch.GetTimestamp();
+        }
+
+        for (var index = 0; index < sourceFiles.Count; index++)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            var sourceFile = sourceFiles[index];
+            var currentFile = Path.GetFileName(sourceFile.Path);
+            var entryName = GetArchiveEntryName(source, sourceIsFile, sourceFile.Path, sourceDirectoryName);
+            using var input = new FileStream(
+                sourceFile.Path,
+                FileMode.Open,
+                FileAccess.Read,
+                FileShare.Read,
+                1024 * 1024,
+                FileOptions.SequentialScan);
+            using var progressInput = new ProgressReadStream(input, cancellationToken, bytesRead =>
+            {
+                processedBytes = checked(processedBytes + bytesRead);
+                ReportProgress(currentFile, force: false);
+            });
+            writer.Write(entryName, progressInput, File.GetLastWriteTime(sourceFile.Path));
+            ReportProgress(currentFile, force: index == sourceFiles.Count - 1);
+        }
+
+        progress?.Report(new BackupProgress(totalBytes, totalBytes, "Finalizing backup archive..."));
+    }
+
+    private static string GetArchiveEntryName(
+        string source,
+        bool sourceIsFile,
+        string sourceFilePath,
+        string sourceDirectoryName)
+    {
+        var entryName = sourceIsFile
+            ? Path.GetFileName(sourceFilePath)
+            : Path.Combine(sourceDirectoryName, Path.GetRelativePath(source, sourceFilePath));
+        return entryName
+            .Replace(Path.DirectorySeparatorChar, '/')
+            .Replace(Path.AltDirectorySeparatorChar, '/');
     }
 
     private static List<BackupSourceFile> CollectSourceFiles(
@@ -230,17 +406,20 @@ public sealed class BackupDataService
         var backups = new List<ExistingBackup>();
         try
         {
-            foreach (var path in Directory.EnumerateFiles(destination, "*.zip"))
+            foreach (var extension in new[] { ".zip", ".7z" })
             {
-                if (!TryGetArchiveTimestamp(path, safeJobName, out var timestamp))
+                foreach (var path in Directory.EnumerateFiles(destination, $"*{extension}"))
                 {
-                    continue;
-                }
+                    if (!TryGetArchiveTimestamp(path, safeJobName, out var timestamp))
+                    {
+                        continue;
+                    }
 
-                backups.Add(new ExistingBackup(
-                    path,
-                    timestamp,
-                    File.GetLastWriteTimeUtc(path)));
+                    backups.Add(new ExistingBackup(
+                        path,
+                        timestamp,
+                        File.GetLastWriteTimeUtc(path)));
+                }
             }
         }
         catch (Exception error) when (
@@ -339,12 +518,79 @@ public sealed class BackupDataService
         IReadOnlyList<string> DeletedArchives,
         IReadOnlyList<string> Warnings);
 
+    private sealed class ProgressReadStream(
+        Stream innerStream,
+        CancellationToken cancellationToken,
+        Action<int> onBytesRead) : Stream
+    {
+        public override bool CanRead => innerStream.CanRead;
+        public override bool CanSeek => innerStream.CanSeek;
+        public override bool CanWrite => false;
+        public override long Length => innerStream.Length;
+
+        public override long Position
+        {
+            get => innerStream.Position;
+            set => innerStream.Position = value;
+        }
+
+        public override void Flush() => innerStream.Flush();
+
+        public override int Read(byte[] buffer, int offset, int count)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            var bytesRead = innerStream.Read(buffer, offset, count);
+            if (bytesRead > 0)
+            {
+                onBytesRead(bytesRead);
+            }
+
+            return bytesRead;
+        }
+
+        public override int Read(Span<byte> buffer)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            var bytesRead = innerStream.Read(buffer);
+            if (bytesRead > 0)
+            {
+                onBytesRead(bytesRead);
+            }
+
+            return bytesRead;
+        }
+
+        public override long Seek(long offset, SeekOrigin origin) =>
+            innerStream.Seek(offset, origin);
+
+        public override void SetLength(long value) => throw new NotSupportedException();
+
+        public override void Write(byte[] buffer, int offset, int count) =>
+            throw new NotSupportedException();
+    }
+
+    private static bool IsSupportedArchiveFormat(string? archiveFormat) =>
+        archiveFormat is BackupJob.ZipArchiveFormat or BackupJob.SevenZipArchiveFormat;
+
+    private static string GetArchiveExtension(string archiveFormat) =>
+        archiveFormat == BackupJob.SevenZipArchiveFormat ? ".7z" : ".zip";
+
+    private static bool IsInterruptedBackupTemporaryFile(string path)
+    {
+        var fileName = Path.GetFileName(path);
+        return fileName.Length == 37
+            && fileName[0] == '.'
+            && fileName.EndsWith(".tmp", StringComparison.OrdinalIgnoreCase)
+            && Guid.TryParseExact(fileName.Substring(1, 32), "N", out _);
+    }
+
     public void UpdateJob(
         BackupJob job,
         string name,
         string source,
         string destination,
-        bool sourceIsFile)
+        bool sourceIsFile,
+        string archiveFormat)
     {
         name = name.Trim();
         source = source.Trim();
@@ -368,6 +614,11 @@ public sealed class BackupDataService
             throw new InvalidDataException("Choose a backup location.");
         }
 
+        if (!IsSupportedArchiveFormat(archiveFormat))
+        {
+            throw new InvalidDataException("Choose ZIP or 7z as the archive format.");
+        }
+
         try
         {
             Directory.CreateDirectory(destination);
@@ -382,6 +633,7 @@ public sealed class BackupDataService
         job.Source = source;
         job.SourceIsFile = sourceIsFile;
         job.Destination = destination;
+        job.ArchiveFormat = archiveFormat;
         SaveJob(job);
     }
 
@@ -450,7 +702,8 @@ public sealed class BackupDataService
         string destination,
         int backupSlots = BackupJob.DefaultBackupSlots,
         BackupSchedule? defaultSchedule = null,
-        bool sourceIsFile = false)
+        bool sourceIsFile = false,
+        string archiveFormat = BackupJob.ZipArchiveFormat)
     {
         name = name.Trim();
         source = source.Trim();
@@ -488,6 +741,11 @@ public sealed class BackupDataService
             throw new InvalidDataException("Choose a source and backup location.");
         }
 
+        if (!IsSupportedArchiveFormat(archiveFormat))
+        {
+            throw new InvalidDataException("Choose ZIP or 7z as the archive format.");
+        }
+
         if (!SourceExists(source, sourceIsFile))
         {
             var sourceType = sourceIsFile ? "file" : "folder";
@@ -510,6 +768,7 @@ public sealed class BackupDataService
             Name = name,
             Source = source,
             SourceIsFile = sourceIsFile,
+            ArchiveFormat = archiveFormat,
             Destination = destination,
             BackupSlots = backupSlots,
             Schedule = CreateInitialSchedule(defaultSchedule),
@@ -722,6 +981,11 @@ public sealed class BackupDataService
             || job.Schedule is null)
         {
             throw new InvalidDataException($"{Path.GetFileName(expectedPath)} is missing required job information.");
+        }
+
+        if (!IsSupportedArchiveFormat(job.ArchiveFormat))
+        {
+            throw new InvalidDataException($"{Path.GetFileName(expectedPath)} has an unsupported archive format.");
         }
 
         if (job.BackupSlots < BackupJob.MinimumBackupSlots

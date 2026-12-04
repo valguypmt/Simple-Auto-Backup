@@ -29,6 +29,8 @@ public sealed class BackupSchedule
 
 public sealed class BackupJob
 {
+    public const string ZipArchiveFormat = "zip";
+    public const string SevenZipArchiveFormat = "7z";
     public const int MinimumNameLength = 3;
     public const int MaximumNameLength = 40;
     public const int MinimumBackupSlots = 1;
@@ -46,6 +48,9 @@ public sealed class BackupJob
 
     [JsonPropertyName("source_is_file")]
     public bool SourceIsFile { get; set; }
+
+    [JsonPropertyName("archive_format")]
+    public string ArchiveFormat { get; set; } = ZipArchiveFormat;
 
     [JsonPropertyName("destination")]
     public string Destination { get; set; } = "";
@@ -117,6 +122,21 @@ public sealed class JobLogEntry
 
 public sealed class AppSettings
 {
+    public const string EnglishLanguage = "en";
+    public const string VietnameseLanguage = "vi";
+    public const string SpanishLanguage = "es";
+    public const string ChineseLanguage = "zh";
+
+    public const string SystemTheme = "System";
+    public const string LightTheme = "Light";
+    public const string DarkTheme = "Dark";
+
+    [JsonPropertyName("theme")]
+    public string Theme { get; set; } = SystemTheme;
+
+    [JsonPropertyName("language")]
+    public string Language { get; set; } = EnglishLanguage;
+
     [JsonPropertyName("start_with_windows")]
     public bool StartWithWindows { get; set; }
 
@@ -131,6 +151,9 @@ public sealed class AppSettings
 
     [JsonPropertyName("default_backup_slots")]
     public int DefaultBackupSlots { get; set; } = BackupJob.DefaultBackupSlots;
+
+    [JsonPropertyName("default_archive_format")]
+    public string DefaultArchiveFormat { get; set; } = BackupJob.ZipArchiveFormat;
 
     [JsonPropertyName("default_schedule_days")]
     public int DefaultScheduleDays { get; set; }

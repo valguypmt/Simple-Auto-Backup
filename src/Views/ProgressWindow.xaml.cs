@@ -13,7 +13,10 @@ public partial class BackupProgressWindow : Window
     public BackupProgressWindow(string jobName)
     {
         InitializeComponent();
-        JobNameText.Text = $"Creating a backup for \"{jobName}\"";
+        JobNameText.Text = string.Format(
+            CultureInfo.CurrentCulture,
+            LocalizationService.Instance["CreatingBackupFor"],
+            jobName);
     }
 
     public event EventHandler? CancelRequested;
@@ -34,7 +37,7 @@ public partial class BackupProgressWindow : Window
         if (progress.TotalBytes <= 0)
         {
             BackupProgressBar.IsIndeterminate = true;
-            ProgressText.Text = "Preparing backup...";
+            ProgressText.Text = LocalizationService.Instance["PreparingBackup"];
         }
         else
         {
@@ -71,9 +74,9 @@ public partial class BackupProgressWindow : Window
         }
 
         _cancelRequested = true;
-        CancelButton.Content = "Cancelling...";
+        CancelButton.Content = LocalizationService.Instance["CancellingBackup"];
         CancelButton.IsEnabled = false;
-        ProgressText.Text = "Stopping safely and removing the unfinished archive...";
+        ProgressText.Text = LocalizationService.Instance["RemovingIncompleteArchive"];
         CancelRequested?.Invoke(this, EventArgs.Empty);
     }
 

@@ -1,7 +1,8 @@
 <Window x:Class="SimpleAutoBackup.Views.AppDialogWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="Message"
+        xmlns:loc="clr-namespace:SimpleAutoBackup.Services"
+        Title="{loc:Translate MessageTitle}"
         Width="480"
         MinHeight="220"
         MaxHeight="560"
@@ -16,7 +17,7 @@
         FontFamily="Segoe UI">
     <Grid Margin="12">
         <Border Background="{DynamicResource SurfaceBrush}"
-                BorderBrush="#D5D5D5"
+                BorderBrush="{DynamicResource BorderBrush}"
                 BorderThickness="1"
                 CornerRadius="14"
                 Padding="22">
@@ -79,7 +80,7 @@
                             Width="40"
                             Height="40"
                             CornerRadius="20"
-                            Background="#F0F0F0"
+                            Background="{DynamicResource DialogBadgeBrush}"
                             VerticalAlignment="Top">
                         <TextBlock x:Name="IconGlyph"
                                    Text="i"
@@ -106,9 +107,9 @@
                     <Button x:Name="DeleteButton"
                             MinWidth="84"
                             Height="38"
-                            Content="Delete"
-                            Foreground="#B3261E"
-                            BorderBrush="#B3261E"
+                            Content="{loc:Translate Delete}"
+                            Foreground="{DynamicResource DangerBrush}"
+                            BorderBrush="{DynamicResource DangerBrush}"
                             Style="{StaticResource DangerButtonStyle}"
                             Visibility="Collapsed"
                             Margin="0,0,9,0"
@@ -116,14 +117,14 @@
                     <Button x:Name="SecondaryButton"
                             MinWidth="84"
                             Height="38"
-                            Content="No"
+                            Content="{loc:Translate No}"
                             Style="{StaticResource ActionButtonStyle}"
                             Margin="0,0,9,0"
                             Click="SecondaryButton_Click" />
                     <Button x:Name="PrimaryButton"
                             MinWidth="84"
                             Height="38"
-                            Content="OK"
+                            Content="{loc:Translate ButtonOk}"
                             Style="{StaticResource PrimaryButtonStyle}"
                             Click="PrimaryButton_Click" />
                 </StackPanel>

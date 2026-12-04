@@ -1,7 +1,8 @@
 <Window x:Class="SimpleAutoBackup.Views.SettingsWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="Settings"
+        xmlns:loc="clr-namespace:SimpleAutoBackup.Services"
+        Title="{loc:Translate PreferencesTitle}"
         Width="590"
         Height="700"
         MinWidth="520"
@@ -19,7 +20,7 @@
         </Grid.RowDefinitions>
 
         <StackPanel Margin="0,0,0,16">
-            <TextBlock Text="Settings"
+            <TextBlock Text="{loc:Translate PreferencesTitle}"
                        FontSize="22"
                        FontWeight="Bold" />
         </StackPanel>
@@ -30,74 +31,117 @@
                 <Border Style="{StaticResource CardBorderStyle}"
                         Margin="0,0,0,14">
                     <StackPanel>
-                        <TextBlock Text="Startup"
+                        <TextBlock Text="{loc:Translate PreferenceAppearance}"
                                    FontSize="15"
                                    FontWeight="Bold"
                                    Margin="0,0,0,12" />
-                        <CheckBox x:Name="StartWithWindowsCheckBox"
-                                  Content="Start the app when I sign in to Windows"
-                                  Margin="0,0,0,10" />
-                        <CheckBox x:Name="MinimizeOnLaunchCheckBox"
-                                  Content="Start minimized when Windows starts" />
+                        <TextBlock Text="{loc:Translate PreferenceThemeDescription}"
+                                   Foreground="{DynamicResource MutedBrush}"
+                                   FontSize="11"
+                                   Margin="0,0,0,8" />
+                        <StackPanel Orientation="Horizontal">
+                            <RadioButton x:Name="SystemThemeRadioButton"
+                                         Content="{loc:Translate ThemeSystem}"
+                                         GroupName="Theme"
+                                         Foreground="{DynamicResource TextBrush}"
+                                         Margin="0,0,16,0" />
+                            <RadioButton x:Name="DarkThemeRadioButton"
+                                         Content="{loc:Translate ThemeDark}"
+                                         GroupName="Theme"
+                                         Foreground="{DynamicResource TextBrush}"
+                                         Margin="0,0,16,0" />
+                            <RadioButton x:Name="LightThemeRadioButton"
+                                         Content="{loc:Translate ThemeLight}"
+                                         GroupName="Theme"
+                                         Foreground="{DynamicResource TextBrush}" />
+                        </StackPanel>
+                        <TextBlock Text="{loc:Translate PreferenceLanguage}"
+                                   Foreground="{DynamicResource MutedBrush}"
+                                   FontSize="11"
+                                   Margin="0,14,0,8" />
+                        <StackPanel Orientation="Horizontal">
+                            <RadioButton x:Name="EnglishLanguageRadioButton"
+                                         Content="English"
+                                         GroupName="Language"
+                                         Tag="en"
+                                         Foreground="{DynamicResource TextBrush}"
+                                         Margin="0,0,16,0" />
+                            <RadioButton x:Name="VietnameseLanguageRadioButton"
+                                         Content="Tiếng Việt"
+                                         GroupName="Language"
+                                         Tag="vi"
+                                         Foreground="{DynamicResource TextBrush}"
+                                         Margin="0,0,16,0" />
+                            <RadioButton x:Name="SpanishLanguageRadioButton"
+                                         Content="Español"
+                                         GroupName="Language"
+                                         Tag="es"
+                                         Foreground="{DynamicResource TextBrush}"
+                                         Margin="0,0,16,0" />
+                            <RadioButton x:Name="ChineseLanguageRadioButton"
+                                         Content="中文"
+                                         GroupName="Language"
+                                         Tag="zh"
+                                         Foreground="{DynamicResource TextBrush}" />
+                        </StackPanel>
                     </StackPanel>
                 </Border>
 
                 <Border Style="{StaticResource CardBorderStyle}"
                         Margin="0,0,0,14">
                     <StackPanel>
-                        <TextBlock Text="App behavior"
+                        <TextBlock Text="{loc:Translate PreferenceStartup}"
+                                   FontSize="15"
+                                   FontWeight="Bold"
+                                   Margin="0,0,0,12" />
+                        <CheckBox x:Name="StartWithWindowsCheckBox"
+                                  Content="{loc:Translate PreferenceStartWithWindows}"
+                                  Margin="0,0,0,10" />
+                        <CheckBox x:Name="MinimizeOnLaunchCheckBox"
+                                  Content="{loc:Translate PreferenceMinimizeOnLaunch}" />
+                    </StackPanel>
+                </Border>
+
+                <Border Style="{StaticResource CardBorderStyle}"
+                        Margin="0,0,0,14">
+                    <StackPanel>
+                        <TextBlock Text="{loc:Translate PreferenceAppBehavior}"
                                    FontSize="15"
                                    FontWeight="Bold"
                                    Margin="0,0,0,12" />
                         <CheckBox x:Name="LogsVisibleCheckBox"
-                                  Content="Show activity logs when the app opens"
+                                  Content="{loc:Translate PreferenceShowLogs}"
                                   Margin="0,0,0,10" />
                         <CheckBox x:Name="MinimizeToTrayCheckBox"
-                                  Content="Hide to the system tray when I close or minimize the app"
+                                  Content="{loc:Translate PreferenceMinimizeToTray}"
                                   Margin="0,0,0,10" />
                         <CheckBox x:Name="ConfirmBeforeDeleteCheckBox"
-                                  Content="Ask before deleting a backup job"
+                                  Content="{loc:Translate PreferenceConfirmDelete}"
                                   Margin="0,0,0,10" />
                         <CheckBox x:Name="ConfirmBeforeClearLogsCheckBox"
-                                  Content="Ask before clearing activity logs" />
+                                  Content="{loc:Translate PreferenceConfirmClearLogs}" />
+                        <TextBlock Text="{loc:Translate PreferenceShutdownBehavior}"
+                                   Foreground="{DynamicResource MutedBrush}"
+                                   FontSize="11"
+                                   TextWrapping="Wrap"
+                                   Margin="0,12,0,0" />
                     </StackPanel>
                 </Border>
 
                 <Border Style="{StaticResource CardBorderStyle}">
                     <StackPanel>
-                        <TextBlock Text="New backup jobs"
+                        <TextBlock Text="{loc:Translate PreferenceNewJobs}"
                                    FontSize="15"
                                    FontWeight="Bold" />
-                        <TextBlock Text="Default number of backup slots for new jobs. You can change this on each job."
+                        <TextBlock Text="{loc:Translate PreferenceDefaultSchedule}"
                                    Foreground="{DynamicResource MutedBrush}"
                                    FontSize="11"
                                    TextWrapping="Wrap"
-                                   Margin="0,5,0,10" />
-                        <StackPanel Orientation="Horizontal"
-                                    VerticalAlignment="Center">
-                            <TextBlock Text="Default slots"
-                                       VerticalAlignment="Center"
-                                       Margin="0,0,10,0" />
-                            <TextBox x:Name="DefaultBackupSlotsTextBox"
-                                     Width="64"
-                                     MaxLength="3"
-                                     HorizontalContentAlignment="Center"
-                                     PreviewTextInput="Digits_PreviewTextInput" />
-                            <TextBlock Text="(1-100; default 3)"
-                                       Foreground="{DynamicResource MutedBrush}"
-                                       FontSize="11"
-                                       VerticalAlignment="Center"
-                                       Margin="10,0,0,0" />
-                        </StackPanel>
-                        <TextBlock Text="Default schedule for new jobs. Leave all values at 0 for manual backups."
-                                   Foreground="{DynamicResource MutedBrush}"
-                                   FontSize="11"
-                                   TextWrapping="Wrap"
-                                   Margin="0,14,0,10" />
+                                   Margin="0,8,0,10" />
                         <StackPanel Orientation="Horizontal"
                                     VerticalAlignment="Center"
-                                    Margin="0,0,0,12">
-                            <TextBlock Text="Every"
+                                    Margin="0,0,0,4">
+                            <TextBlock Text="{loc:Translate ScheduleEvery}"
                                        VerticalAlignment="Center"
                                        Margin="0,0,8,0" />
                             <TextBox x:Name="DefaultScheduleDaysTextBox"
@@ -105,7 +149,7 @@
                                      MaxLength="6"
                                      HorizontalContentAlignment="Center"
                                      PreviewTextInput="Digits_PreviewTextInput" />
-                            <TextBlock Text="days"
+                            <TextBlock Text="{loc:Translate ScheduleDays}"
                                        VerticalAlignment="Center"
                                        Margin="5,0,10,0" />
                             <TextBox x:Name="DefaultScheduleHoursTextBox"
@@ -113,7 +157,7 @@
                                      MaxLength="2"
                                      HorizontalContentAlignment="Center"
                                      PreviewTextInput="Digits_PreviewTextInput" />
-                            <TextBlock Text="hours"
+                            <TextBlock Text="{loc:Translate ScheduleHours}"
                                        VerticalAlignment="Center"
                                        Margin="5,0,10,0" />
                             <TextBox x:Name="DefaultScheduleMinutesTextBox"
@@ -121,9 +165,51 @@
                                      MaxLength="2"
                                      HorizontalContentAlignment="Center"
                                      PreviewTextInput="Digits_PreviewTextInput" />
-                            <TextBlock Text="minutes"
+                            <TextBlock Text="{loc:Translate ScheduleMinutes}"
                                        VerticalAlignment="Center"
                                        Margin="5,0,0,0" />
+                        </StackPanel>
+                        <Border Height="1"
+                                Background="{DynamicResource BorderBrush}"
+                                Margin="0,12" />
+                        <TextBlock Text="{loc:Translate PreferenceDefaultSlots}"
+                                   Foreground="{DynamicResource MutedBrush}"
+                                   FontSize="11"
+                                   TextWrapping="Wrap"
+                                   Margin="0,0,0,10" />
+                        <StackPanel Orientation="Horizontal"
+                                    VerticalAlignment="Center">
+                            <TextBlock Text="{loc:Translate PreferenceSlots}"
+                                       VerticalAlignment="Center"
+                                       Margin="0,0,10,0" />
+                            <TextBox x:Name="DefaultBackupSlotsTextBox"
+                                     Width="64"
+                                     MaxLength="3"
+                                     HorizontalContentAlignment="Center"
+                                     PreviewTextInput="Digits_PreviewTextInput" />
+                            <TextBlock Text="{loc:Translate PreferenceSlotRange}"
+                                       Foreground="{DynamicResource MutedBrush}"
+                                       FontSize="11"
+                                       VerticalAlignment="Center"
+                                       Margin="10,0,0,0" />
+                        </StackPanel>
+                        <Border Height="1"
+                                Background="{DynamicResource BorderBrush}"
+                                Margin="0,12" />
+                        <TextBlock Text="{loc:Translate PreferenceDefaultFormat}"
+                                   Foreground="{DynamicResource MutedBrush}"
+                                   FontSize="11"
+                                   Margin="0,0,0,8" />
+                        <StackPanel Orientation="Horizontal">
+                            <RadioButton x:Name="DefaultZipArchiveFormatRadioButton"
+                                         Content="{loc:Translate FormatZip}"
+                                         GroupName="DefaultArchiveFormat"
+                                         Foreground="{DynamicResource TextBrush}"
+                                         Margin="0,0,16,0" />
+                            <RadioButton x:Name="DefaultSevenZipArchiveFormatRadioButton"
+                                         Content="{loc:Translate Format7z}"
+                                         GroupName="DefaultArchiveFormat"
+                                         Foreground="{DynamicResource TextBrush}" />
                         </StackPanel>
                     </StackPanel>
                 </Border>
@@ -134,11 +220,15 @@
                     Orientation="Horizontal"
                     HorizontalAlignment="Right"
                     Margin="0,16,0,0">
-            <Button Content="Cancel"
+            <Button Content="{loc:Translate ButtonCancel}"
                     Style="{StaticResource ActionButtonStyle}"
                     IsCancel="True"
                     Margin="0,0,8,0" />
-            <Button Content="Save settings"
+            <Button Content="{loc:Translate ButtonApply}"
+                    Style="{StaticResource ActionButtonStyle}"
+                    Margin="0,0,8,0"
+                    Click="ApplySettingsButton_Click" />
+            <Button Content="{loc:Translate ButtonSaveSettings}"
                     Style="{StaticResource PrimaryButtonStyle}"
                     IsDefault="True"
                     Click="SaveSettingsButton_Click" />
