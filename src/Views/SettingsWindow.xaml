@@ -5,13 +5,16 @@
         Title="{loc:Translate PreferencesTitle}"
         Width="590"
         Height="700"
-        MinWidth="520"
+        MinWidth="640"
         MinHeight="600"
         WindowStartupLocation="CenterOwner"
         Icon="pack://application:,,,/assets/icon.ico"
         Background="{DynamicResource BackgroundBrush}"
         Foreground="{DynamicResource TextBrush}"
         FontFamily="Segoe UI">
+    <Window.Resources>
+        <BooleanToVisibilityConverter x:Key="BooleanToVisibilityConverter" />
+    </Window.Resources>
     <Grid Margin="22">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
@@ -114,17 +117,166 @@
                                   Margin="0,0,0,10" />
                         <CheckBox x:Name="MinimizeToTrayCheckBox"
                                   Content="{loc:Translate PreferenceMinimizeToTray}"
-                                  Margin="0,0,0,10" />
+                                  Margin="0,0,0,12" />
                         <CheckBox x:Name="ConfirmBeforeDeleteCheckBox"
                                   Content="{loc:Translate PreferenceConfirmDelete}"
                                   Margin="0,0,0,10" />
                         <CheckBox x:Name="ConfirmBeforeClearLogsCheckBox"
-                                  Content="{loc:Translate PreferenceConfirmClearLogs}" />
+                                  Content="{loc:Translate PreferenceConfirmClearLogs}"
+                                  Margin="0,0,0,10" />
+                        <CheckBox x:Name="ConfirmBeforePauseResumeCheckBox"
+                                  Content="{loc:Translate PreferenceConfirmPauseResume}" />
                         <TextBlock Text="{loc:Translate PreferenceShutdownBehavior}"
                                    Foreground="{DynamicResource MutedBrush}"
                                    FontSize="11"
                                    TextWrapping="Wrap"
                                    Margin="0,12,0,0" />
+                    </StackPanel>
+                </Border>
+
+                <Border Style="{StaticResource CardBorderStyle}"
+                        Margin="0,0,0,14">
+                    <StackPanel>
+                        <TextBlock Text="{loc:Translate PreferenceWidgetSettings}"
+                                   FontSize="15"
+                                   FontWeight="Bold"
+                                   Margin="0,0,0,8" />
+                        <TextBlock Text="{loc:Translate PreferenceWidgetDescription}"
+                                   Foreground="{DynamicResource MutedBrush}"
+                                   FontSize="11"
+                                   TextWrapping="Wrap"
+                                   Margin="0,0,0,12" />
+                        <CheckBox x:Name="BackupWidgetEnabledCheckBox"
+                                  Content="{loc:Translate PreferenceBackupWidget}"
+                                  Margin="0,0,0,12" />
+                        <StackPanel x:Name="BackupWidgetOptionsPanel"
+                                    Visibility="{Binding IsChecked, ElementName=BackupWidgetEnabledCheckBox, Converter={StaticResource BooleanToVisibilityConverter}, Mode=OneWay}">
+                            <TextBlock Text="{loc:Translate PreferenceWidgetTheme}"
+                                       Foreground="{DynamicResource MutedBrush}"
+                                       FontSize="11"
+                                       Margin="0,0,0,8" />
+                            <WrapPanel Margin="0,0,0,12">
+                                <RadioButton x:Name="BackupWidgetAppThemeRadioButton"
+                                             Content="{loc:Translate PreferenceWidgetThemeApp}"
+                                             GroupName="BackupWidgetTheme"
+                                             Foreground="{DynamicResource TextBrush}"
+                                             Margin="0,0,16,8" />
+                                <RadioButton x:Name="BackupWidgetSystemThemeRadioButton"
+                                             Content="{loc:Translate ThemeSystem}"
+                                             GroupName="BackupWidgetTheme"
+                                             Foreground="{DynamicResource TextBrush}"
+                                             Margin="0,0,16,8" />
+                                <RadioButton x:Name="BackupWidgetTransparentDarkThemeRadioButton"
+                                             Content="{loc:Translate PreferenceWidgetThemeTransparentDark}"
+                                             GroupName="BackupWidgetTheme"
+                                             Foreground="{DynamicResource TextBrush}"
+                                             Margin="0,0,16,8" />
+                                <RadioButton x:Name="BackupWidgetTransparentLightThemeRadioButton"
+                                             Content="{loc:Translate PreferenceWidgetThemeTransparentLight}"
+                                             GroupName="BackupWidgetTheme"
+                                             Foreground="{DynamicResource TextBrush}"
+                                             Margin="0,0,16,8" />
+                            </WrapPanel>
+                            <TextBlock Text="{loc:Translate PreferenceWidgetSize}"
+                                       Foreground="{DynamicResource MutedBrush}"
+                                       FontSize="11"
+                                       Margin="0,0,0,8" />
+                            <StackPanel Orientation="Horizontal"
+                                        Margin="0,0,0,12">
+                                <RadioButton x:Name="BackupWidgetSmallSizeRadioButton"
+                                             Content="{loc:Translate PreferenceWidgetSizeSmall}"
+                                             GroupName="BackupWidgetSize"
+                                             Foreground="{DynamicResource TextBrush}"
+                                             Margin="0,0,16,0" />
+                                <RadioButton x:Name="BackupWidgetMediumSizeRadioButton"
+                                             Content="{loc:Translate PreferenceWidgetSizeMedium}"
+                                             GroupName="BackupWidgetSize"
+                                             Foreground="{DynamicResource TextBrush}"
+                                             Margin="0,0,16,0" />
+                                <RadioButton x:Name="BackupWidgetLargeSizeRadioButton"
+                                             Content="{loc:Translate PreferenceWidgetSizeLarge}"
+                                             GroupName="BackupWidgetSize"
+                                             Foreground="{DynamicResource TextBrush}" />
+                                <RadioButton x:Name="BackupWidgetExtremeSizeRadioButton"
+                                             Content="{loc:Translate PreferenceWidgetSizeExtreme}"
+                                             GroupName="BackupWidgetSize"
+                                             Foreground="{DynamicResource TextBrush}"
+                                             Margin="16,0,0,0" />
+                            </StackPanel>
+                            <StackPanel x:Name="BackupWidgetOpacityPanel"
+                                        Margin="0,0,0,12">
+                                <DockPanel Margin="0,0,0,2">
+                                    <TextBlock Text="{loc:Translate PreferenceWidgetOpacity}"
+                                               Foreground="{DynamicResource MutedBrush}"
+                                               FontSize="11" />
+                                    <TextBlock DockPanel.Dock="Right"
+                                               Foreground="{DynamicResource MutedBrush}"
+                                               FontSize="11"
+                                               Text="{Binding Value, ElementName=BackupWidgetOpacitySlider, StringFormat={}{0:0}%}" />
+                                </DockPanel>
+                                <Slider x:Name="BackupWidgetOpacitySlider"
+                                        Minimum="10"
+                                        Maximum="100"
+                                        SmallChange="1"
+                                        LargeChange="5"
+                                        TickFrequency="5"
+                                        Value="30"
+                                        IsSnapToTickEnabled="False" />
+                            </StackPanel>
+                            <CheckBox x:Name="BackupWidgetClickThroughCheckBox"
+                                      Content="{loc:Translate PreferenceWidgetClickThrough}"
+                                      Margin="0,0,0,10" />
+                            <CheckBox x:Name="BackupWidgetAlwaysOnTopCheckBox"
+                                      Content="{loc:Translate PreferenceWidgetAlwaysOnTop}"
+                                      Margin="0,0,0,10" />
+                            <CheckBox x:Name="BackupWidgetPositionLockedCheckBox"
+                                      Content="{loc:Translate PreferenceWidgetLockPosition}"
+                                      Margin="0,0,0,10" />
+                            <StackPanel>
+                                <RadioButton x:Name="BackupWidgetRememberPositionRadioButton"
+                                             Content="{loc:Translate PreferenceWidgetRememberPosition}"
+                                             GroupName="BackupWidgetPositionMode"
+                                             Foreground="{DynamicResource TextBrush}"
+                                             Margin="0,0,0,10" />
+                                <RadioButton x:Name="BackupWidgetSpecificPositionRadioButton"
+                                             Content="{loc:Translate PreferenceWidgetSpecificPosition}"
+                                             GroupName="BackupWidgetPositionMode"
+                                             Foreground="{DynamicResource TextBrush}"
+                                             Margin="0,0,0,8" />
+                                <StackPanel Orientation="Horizontal"
+                                            VerticalAlignment="Center"
+                                            Margin="22,0,0,0">
+                                    <StackPanel Orientation="Horizontal"
+                                                VerticalAlignment="Center"
+                                                IsEnabled="{Binding IsChecked, ElementName=BackupWidgetSpecificPositionRadioButton, Mode=OneWay}">
+                                        <TextBlock Text="{loc:Translate PreferenceWidgetPosition}"
+                                                   VerticalAlignment="Center"
+                                                   Margin="0,0,8,0" />
+                                        <TextBlock Text="X"
+                                                   VerticalAlignment="Center"
+                                                   Margin="0,0,4,0" />
+                                        <TextBox x:Name="BackupWidgetLeftTextBox"
+                                                 Width="66"
+                                                 Margin="0,0,8,0" />
+                                        <TextBlock Text="Y"
+                                                   VerticalAlignment="Center"
+                                                   Margin="0,0,4,0" />
+                                        <TextBox x:Name="BackupWidgetTopTextBox"
+                                                 Width="66"
+                                                 Margin="0,0,8,0" />
+                                        <Button Content="{loc:Translate PreferenceWidgetCurrentPosition}"
+                                                Style="{StaticResource ActionButtonStyle}"
+                                                Padding="9,5"
+                                                Click="WidgetCurrentPositionButton_Click" />
+                                    </StackPanel>
+                                    <Button Content="{loc:Translate PreferenceWidgetResetPosition}"
+                                            Style="{StaticResource ActionButtonStyle}"
+                                            Margin="8,0,0,0"
+                                            Padding="9,5"
+                                            Click="WidgetResetPositionButton_Click" />
+                                </StackPanel>
+                            </StackPanel>
+                        </StackPanel>
                     </StackPanel>
                 </Border>
 

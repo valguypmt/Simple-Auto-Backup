@@ -1,7 +1,8 @@
 using System.Globalization;
 using System.Diagnostics;
-using System.IO.Compression;
+using System.Security.Cryptography;
 using System.Text.Json;
+using ICSharpCode.SharpZipLib.Zip;
 using SharpCompress.Common;
 using SharpCompress.Writers;
 using SharpCompress.Writers.SevenZip;
@@ -38,7 +39,7 @@ public sealed class BackupDataService
     {
         var warnings = new List<string>();
         var destinations = jobs
-            .Select(job => job.Destination)
+            .SelectMany(job => job.BackupDestinations)
             .Where(destination => !string.IsNullOrWhiteSpace(destination))
             .Distinct(StringComparer.OrdinalIgnoreCase);
 
@@ -134,34 +135,36 @@ public sealed class BackupDataService
             throw new InvalidDataException("Choose a backup location.");
         }
 
+        if (job.AdditionalDestinations is null)
+        {
+            throw new InvalidDataException("The additional backup locations are invalid.");
+        }
+
         var source = job.Source;
-        var destination = job.Destination;
+        string[] destinations;
         try
         {
             source = Path.GetFullPath(source);
-            destination = Path.GetFullPath(destination);
+            destinations = NormalizeDestinationPaths(job.Destination, job.AdditionalDestinations);
         }
         catch (Exception error) when (
-            error is ArgumentException or NotSupportedException or System.Security.SecurityException)
+            error is ArgumentException
+                or IOException
+                or NotSupportedException
+                or System.Security.SecurityException)
         {
             throw new InvalidDataException("A source or backup location path is not valid.", error);
         }
 
         if (!job.SourceIsFile)
         {
-            var relativeDestination = Path.GetRelativePath(source, destination);
-            var destinationIsInsideSource = relativeDestination == "."
-                || (!Path.IsPathRooted(relativeDestination)
-                    && relativeDestination != ".."
-                    && !relativeDestination.StartsWith(
-                        $"..{Path.DirectorySeparatorChar}",
-                        StringComparison.Ordinal)
-                    && !relativeDestination.StartsWith(
-                        $"..{Path.AltDirectorySeparatorChar}",
-                        StringComparison.Ordinal));
-            if (destinationIsInsideSource)
+            foreach (var destination in destinations)
             {
-                throw new InvalidDataException("The backup location cannot be inside the source folder.");
+                if (IsInsideDirectory(source, destination))
+                {
+                    throw new InvalidDataException(
+                        $"The backup location '{destination}' cannot be inside the source folder.");
+                }
             }
         }
 
@@ -171,7 +174,24 @@ public sealed class BackupDataService
             0L,
             (total, file) => checked(total + file.Length));
 
-        Directory.CreateDirectory(destination);
+        foreach (var destination in destinations)
+        {
+            try
+            {
+                Directory.CreateDirectory(destination);
+            }
+            catch (Exception error) when (
+                error is IOException
+                    or UnauthorizedAccessException
+                    or ArgumentException
+                    or NotSupportedException
+                    or System.Security.SecurityException)
+            {
+                throw new IOException(
+                    $"Could not access backup location '{destination}': {error.Message}",
+                    error);
+            }
+        }
 
         var invalidCharacters = Path.GetInvalidFileNameChars();
         var safeJobName = new string(job.Name
@@ -181,59 +201,205 @@ public sealed class BackupDataService
         var backupType = isAutomatic ? "auto" : "manual";
         var fileStem = $"{backupType}-{safeJobName}-{timestamp}";
         var archiveExtension = GetArchiveExtension(job.ArchiveFormat);
-        var archivePath = Path.Combine(destination, $"{fileStem}{archiveExtension}");
-        var suffix = 2;
-        while (File.Exists(archivePath))
+        var suffix = 1;
+        var archivePaths = destinations
+            .Select(destination => Path.Combine(destination, $"{fileStem}{archiveExtension}"))
+            .ToArray();
+        while (archivePaths.Any(File.Exists))
         {
-            archivePath = Path.Combine(destination, $"{fileStem}-{suffix++}{archiveExtension}");
+            var suffixText = $"-{++suffix}";
+            archivePaths = destinations
+                .Select(destination => Path.Combine(destination, $"{fileStem}{suffixText}{archiveExtension}"))
+                .ToArray();
         }
 
-        var temporaryPath = Path.Combine(destination, $".{Guid.NewGuid():N}.tmp");
+        var temporaryPaths = destinations
+            .Select(destination => Path.Combine(destination, $".{Guid.NewGuid():N}.tmp"))
+            .ToArray();
+        var committedPaths = new List<string>();
+        var archivePassword = UnprotectArchivePassword(job.ArchivePasswordProtected);
         try
         {
             if (job.ArchiveFormat == BackupJob.ZipArchiveFormat)
             {
                 WriteZipArchive(
-                    temporaryPath,
+                    temporaryPaths[0],
                     source,
                     job.SourceIsFile,
                     sourceFiles,
                     totalBytes,
                     progress,
-                    cancellationToken);
+                    cancellationToken,
+                    archivePassword);
             }
             else
             {
                 WriteSevenZipArchive(
-                    temporaryPath,
+                    temporaryPaths[0],
                     source,
                     job.SourceIsFile,
                     sourceFiles,
                     totalBytes,
                     progress,
-                    cancellationToken);
+                    cancellationToken,
+                    archivePassword);
             }
 
-            cancellationToken.ThrowIfCancellationRequested();
-            File.Move(temporaryPath, archivePath);
+            for (var index = 1; index < destinations.Length; index++)
+            {
+                try
+                {
+                    CopyArchiveWithCancellation(
+                        temporaryPaths[0],
+                        temporaryPaths[index],
+                        progress,
+                        cancellationToken);
+                }
+                catch (Exception error) when (
+                    error is IOException
+                        or UnauthorizedAccessException
+                        or ArgumentException
+                        or NotSupportedException
+                        or System.Security.SecurityException)
+                {
+                    throw new IOException(
+                        $"Could not stage the backup in '{destinations[index]}': {error.Message}",
+                        error);
+                }
+            }
+
+            for (var index = 0; index < archivePaths.Length; index++)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                File.Move(temporaryPaths[index], archivePaths[index]);
+                committedPaths.Add(archivePaths[index]);
+            }
+        }
+        catch (OperationCanceledException error)
+        {
+            var rollbackWarnings = RollbackCommittedArchives(committedPaths);
+            if (rollbackWarnings.Count > 0)
+            {
+                throw new IOException(
+                    $"The backup was cancelled, but partial archives could not be removed: "
+                    + string.Join("; ", rollbackWarnings),
+                    error);
+            }
+
+            throw;
+        }
+        catch (ZipException error) when (cancellationToken.IsCancellationRequested)
+        {
+            throw new OperationCanceledException(
+                "The backup was cancelled while finalizing the ZIP archive.",
+                error,
+                cancellationToken);
+        }
+        catch (Exception error) when (
+            error is IOException
+                or UnauthorizedAccessException
+                or ArgumentException
+                or NotSupportedException
+                or System.Security.SecurityException)
+        {
+            var rollbackWarnings = RollbackCommittedArchives(committedPaths);
+            var rollbackDetails = rollbackWarnings.Count == 0
+                ? ""
+                : $" Could not remove partial archive(s): {string.Join("; ", rollbackWarnings)}";
+            throw new IOException(
+                $"Could not write the backup to every configured location: {error.Message}{rollbackDetails}",
+                error);
         }
         finally
         {
-            if (File.Exists(temporaryPath))
+            foreach (var temporaryPath in temporaryPaths)
             {
-                File.Delete(temporaryPath);
+                if (File.Exists(temporaryPath))
+                {
+                    File.Delete(temporaryPath);
+                }
             }
         }
 
-        var cleanupResult = PruneBackupArchives(
-            destination,
-            safeJobName,
-            job.BackupSlots,
-            archivePath);
+        var deletedArchives = new List<string>();
+        var retentionWarnings = new List<string>();
+        for (var index = 0; index < destinations.Length; index++)
+        {
+            var cleanupResult = PruneBackupArchives(
+                destinations[index],
+                safeJobName,
+                job.BackupSlots,
+                archivePaths[index]);
+            deletedArchives.AddRange(cleanupResult.DeletedArchives);
+            retentionWarnings.AddRange(cleanupResult.Warnings);
+        }
+
         return new BackupArchiveResult(
-            archivePath,
-            cleanupResult.DeletedArchives,
-            cleanupResult.Warnings);
+            archivePaths,
+            deletedArchives,
+            retentionWarnings);
+    }
+
+    private static void CopyArchiveWithCancellation(
+        string sourcePath,
+        string destinationPath,
+        IProgress<BackupProgress>? progress,
+        CancellationToken cancellationToken)
+    {
+        using var source = new FileStream(
+            sourcePath,
+            FileMode.Open,
+            FileAccess.Read,
+            FileShare.Read,
+            1024 * 1024,
+            FileOptions.SequentialScan);
+        using var destination = new FileStream(
+            destinationPath,
+            FileMode.CreateNew,
+            FileAccess.Write,
+            FileShare.None,
+            1024 * 1024,
+            FileOptions.SequentialScan);
+        var buffer = new byte[1024 * 1024];
+        var totalBytes = source.Length;
+        var processedBytes = 0L;
+        var lastProgressAt = Stopwatch.GetTimestamp();
+        var currentFile = $"Copying archive to {Path.GetDirectoryName(destinationPath)}";
+        int bytesRead;
+        while ((bytesRead = source.Read(buffer, 0, buffer.Length)) > 0)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            destination.Write(buffer, 0, bytesRead);
+            processedBytes = checked(processedBytes + bytesRead);
+            if (Stopwatch.GetElapsedTime(lastProgressAt) >= TimeSpan.FromMilliseconds(150))
+            {
+                progress?.Report(new BackupProgress(processedBytes, totalBytes, currentFile));
+                lastProgressAt = Stopwatch.GetTimestamp();
+            }
+        }
+
+        progress?.Report(new BackupProgress(processedBytes, totalBytes, currentFile));
+    }
+
+    private static List<string> RollbackCommittedArchives(IEnumerable<string> paths)
+    {
+        var warnings = new List<string>();
+        foreach (var path in paths)
+        {
+            try
+            {
+                File.Delete(path);
+            }
+            catch (Exception error) when (
+                error is IOException
+                    or UnauthorizedAccessException
+                    or System.Security.SecurityException)
+            {
+                warnings.Add($"{path}: {error.Message}");
+            }
+        }
+
+        return warnings;
     }
 
     private static void WriteZipArchive(
@@ -243,9 +409,24 @@ public sealed class BackupDataService
         IReadOnlyList<BackupSourceFile> sourceFiles,
         long totalBytes,
         IProgress<BackupProgress>? progress,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        string? password)
     {
-        using var archive = ZipFile.Open(temporaryPath, ZipArchiveMode.Create);
+        using var archiveStream = new FileStream(
+            temporaryPath,
+            FileMode.CreateNew,
+            FileAccess.ReadWrite,
+            FileShare.None);
+        using var archive = new ZipOutputStream(archiveStream)
+        {
+            IsStreamOwner = false,
+        };
+        archive.SetLevel(9);
+        if (!string.IsNullOrEmpty(password))
+        {
+            archive.Password = password;
+        }
+
         var buffer = new byte[1024 * 1024];
         var processedBytes = 0L;
         var lastProgressAt = Stopwatch.GetTimestamp();
@@ -255,9 +436,13 @@ public sealed class BackupDataService
             cancellationToken.ThrowIfCancellationRequested();
             var sourceFile = sourceFiles[index];
             var entryName = GetArchiveEntryName(source, sourceIsFile, sourceFile.Path, sourceDirectoryName);
-            var entry = archive.CreateEntry(entryName, CompressionLevel.Optimal);
-            entry.LastWriteTime = new DateTimeOffset(File.GetLastWriteTime(sourceFile.Path));
-            entry.ExternalAttributes = (int)File.GetAttributes(sourceFile.Path);
+            var entry = new ZipEntry(entryName)
+            {
+                DateTime = File.GetLastWriteTime(sourceFile.Path),
+                Size = sourceFile.Length,
+                AESKeySize = string.IsNullOrEmpty(password) ? 0 : 256,
+            };
+            archive.PutNextEntry(entry);
             using var input = new FileStream(
                 sourceFile.Path,
                 FileMode.Open,
@@ -265,12 +450,11 @@ public sealed class BackupDataService
                 FileShare.Read,
                 buffer.Length,
                 FileOptions.SequentialScan);
-            using var output = entry.Open();
             int bytesRead;
             while ((bytesRead = input.Read(buffer, 0, buffer.Length)) > 0)
             {
                 cancellationToken.ThrowIfCancellationRequested();
-                output.Write(buffer, 0, bytesRead);
+                archive.Write(buffer, 0, bytesRead);
                 processedBytes = checked(processedBytes + bytesRead);
                 if (Stopwatch.GetElapsedTime(lastProgressAt) >= TimeSpan.FromMilliseconds(150))
                 {
@@ -281,6 +465,7 @@ public sealed class BackupDataService
                     lastProgressAt = Stopwatch.GetTimestamp();
                 }
             }
+            archive.CloseEntry();
 
             if (Stopwatch.GetElapsedTime(lastProgressAt) >= TimeSpan.FromMilliseconds(150)
                 || index == sourceFiles.Count - 1)
@@ -303,7 +488,8 @@ public sealed class BackupDataService
         IReadOnlyList<BackupSourceFile> sourceFiles,
         long totalBytes,
         IProgress<BackupProgress>? progress,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        string? password)
     {
         using var archiveStream = new FileStream(
             temporaryPath,
@@ -316,6 +502,8 @@ public sealed class BackupDataService
             new SevenZipWriterOptions(CompressionType.LZMA2)
             {
                 CompressHeader = true,
+                Password = password,
+                EncryptHeader = !string.IsNullOrEmpty(password),
             });
 
         var sourceDirectoryName = Path.GetFileName(source);
@@ -584,13 +772,24 @@ public sealed class BackupDataService
             && Guid.TryParseExact(fileName.Substring(1, 32), "N", out _);
     }
 
+    public void SetArchivePassword(BackupJob job, string? password)
+    {
+        job.ArchivePasswordProtected = string.IsNullOrEmpty(password)
+            ? null
+            : ProtectArchivePassword(password);
+        SaveJob(job);
+    }
+
     public void UpdateJob(
         BackupJob job,
         string name,
         string source,
         string destination,
         bool sourceIsFile,
-        string archiveFormat)
+        string archiveFormat,
+        string? archivePassword = null,
+        bool removeArchivePassword = false,
+        IReadOnlyList<string>? additionalDestinations = null)
     {
         name = name.Trim();
         source = source.Trim();
@@ -614,6 +813,22 @@ public sealed class BackupDataService
             throw new InvalidDataException("Choose a backup location.");
         }
 
+        string[] destinationPaths;
+        try
+        {
+            destinationPaths = NormalizeDestinationPaths(destination, additionalDestinations);
+        }
+        catch (Exception error) when (
+            error is ArgumentException
+                or IOException
+                or NotSupportedException
+                or System.Security.SecurityException)
+        {
+            throw new InvalidDataException($"The backup locations are invalid: {error.Message}", error);
+        }
+
+        EnsureDestinationsOutsideSource(source, sourceIsFile, destinationPaths);
+
         if (!IsSupportedArchiveFormat(archiveFormat))
         {
             throw new InvalidDataException("Choose ZIP or 7z as the archive format.");
@@ -621,7 +836,10 @@ public sealed class BackupDataService
 
         try
         {
-            Directory.CreateDirectory(destination);
+            foreach (var destinationPath in destinationPaths)
+            {
+                Directory.CreateDirectory(destinationPath);
+            }
         }
         catch (Exception error) when (
             error is ArgumentException or NotSupportedException or System.Security.SecurityException)
@@ -632,8 +850,18 @@ public sealed class BackupDataService
         job.Name = name;
         job.Source = source;
         job.SourceIsFile = sourceIsFile;
-        job.Destination = destination;
+        job.Destination = destinationPaths[0];
+        job.AdditionalDestinations = destinationPaths.Skip(1).ToList();
         job.ArchiveFormat = archiveFormat;
+        if (removeArchivePassword)
+        {
+            job.ArchivePasswordProtected = null;
+        }
+        else if (!string.IsNullOrEmpty(archivePassword))
+        {
+            job.ArchivePasswordProtected =
+                ProtectArchivePassword(archivePassword);
+        }
         SaveJob(job);
     }
 
@@ -703,7 +931,9 @@ public sealed class BackupDataService
         int backupSlots = BackupJob.DefaultBackupSlots,
         BackupSchedule? defaultSchedule = null,
         bool sourceIsFile = false,
-        string archiveFormat = BackupJob.ZipArchiveFormat)
+        string archiveFormat = BackupJob.ZipArchiveFormat,
+        string? archivePassword = null,
+        IReadOnlyList<string>? additionalDestinations = null)
     {
         name = name.Trim();
         source = source.Trim();
@@ -741,6 +971,20 @@ public sealed class BackupDataService
             throw new InvalidDataException("Choose a source and backup location.");
         }
 
+        string[] destinationPaths;
+        try
+        {
+            destinationPaths = NormalizeDestinationPaths(destination, additionalDestinations);
+        }
+        catch (Exception error) when (
+            error is ArgumentException
+                or IOException
+                or NotSupportedException
+                or System.Security.SecurityException)
+        {
+            throw new InvalidDataException($"The backup locations are invalid: {error.Message}", error);
+        }
+
         if (!IsSupportedArchiveFormat(archiveFormat))
         {
             throw new InvalidDataException("Choose ZIP or 7z as the archive format.");
@@ -752,9 +996,14 @@ public sealed class BackupDataService
             throw new InvalidDataException($"The source {sourceType} does not exist.");
         }
 
+        EnsureDestinationsOutsideSource(source, sourceIsFile, destinationPaths);
+
         try
         {
-            Directory.CreateDirectory(destination);
+            foreach (var destinationPath in destinationPaths)
+            {
+                Directory.CreateDirectory(destinationPath);
+            }
         }
         catch (Exception error) when (
             error is ArgumentException or NotSupportedException or System.Security.SecurityException)
@@ -769,7 +1018,11 @@ public sealed class BackupDataService
             Source = source,
             SourceIsFile = sourceIsFile,
             ArchiveFormat = archiveFormat,
-            Destination = destination,
+            ArchivePasswordProtected = string.IsNullOrEmpty(archivePassword)
+                ? null
+                : ProtectArchivePassword(archivePassword),
+            Destination = destinationPaths[0],
+            AdditionalDestinations = destinationPaths.Skip(1).ToList(),
             BackupSlots = backupSlots,
             Schedule = CreateInitialSchedule(defaultSchedule),
             CreatedAt = DateTimeOffset.Now.ToString("O", CultureInfo.InvariantCulture),
@@ -822,6 +1075,106 @@ public sealed class BackupDataService
 
     private static bool SourceExists(string source, bool sourceIsFile) =>
         sourceIsFile ? File.Exists(source) : Directory.Exists(source);
+
+    private static string[] NormalizeDestinationPaths(
+        string destination,
+        IEnumerable<string>? additionalDestinations)
+    {
+        if (string.IsNullOrWhiteSpace(destination))
+        {
+            throw new InvalidDataException("Choose a backup location.");
+        }
+
+        var paths = new List<string>();
+        var uniquePaths = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var rawPath in new[] { destination }.Concat(additionalDestinations ?? []))
+        {
+            if (string.IsNullOrWhiteSpace(rawPath))
+            {
+                throw new InvalidDataException("Every backup location must have a folder path.");
+            }
+
+            var fullPath = Path.TrimEndingDirectorySeparator(Path.GetFullPath(rawPath.Trim()));
+            if (!uniquePaths.Add(fullPath))
+            {
+                throw new InvalidDataException($"The backup location '{fullPath}' is listed more than once.");
+            }
+
+            paths.Add(fullPath);
+        }
+
+        return paths.ToArray();
+    }
+
+    private static bool IsInsideDirectory(string directory, string path)
+    {
+        var relativePath = Path.GetRelativePath(directory, path);
+        return relativePath == "."
+            || (!Path.IsPathRooted(relativePath)
+                && relativePath != ".."
+                && !relativePath.StartsWith(
+                    $"..{Path.DirectorySeparatorChar}",
+                    StringComparison.Ordinal)
+                && !relativePath.StartsWith(
+                    $"..{Path.AltDirectorySeparatorChar}",
+                    StringComparison.Ordinal));
+    }
+
+    private static void EnsureDestinationsOutsideSource(
+        string source,
+        bool sourceIsFile,
+        IEnumerable<string> destinations)
+    {
+        if (sourceIsFile)
+        {
+            return;
+        }
+
+        var sourcePath = Path.GetFullPath(source);
+        foreach (var destination in destinations)
+        {
+            if (IsInsideDirectory(sourcePath, destination))
+            {
+                throw new InvalidDataException(
+                    $"The backup location '{destination}' cannot be inside the source folder.");
+            }
+        }
+    }
+
+    private static string ProtectArchivePassword(string password)
+    {
+        var protectedBytes = ProtectedData.Protect(
+            System.Text.Encoding.UTF8.GetBytes(password),
+            optionalEntropy: null,
+            DataProtectionScope.CurrentUser);
+        return Convert.ToBase64String(protectedBytes);
+    }
+
+    private static string? UnprotectArchivePassword(string? protectedPassword)
+    {
+        if (string.IsNullOrWhiteSpace(protectedPassword))
+        {
+            return null;
+        }
+
+        try
+        {
+            var passwordBytes = ProtectedData.Unprotect(
+                Convert.FromBase64String(protectedPassword),
+                optionalEntropy: null,
+                DataProtectionScope.CurrentUser);
+            return System.Text.Encoding.UTF8.GetString(passwordBytes);
+        }
+        catch (Exception error) when (
+            error is System.Security.Cryptography.CryptographicException
+                or FormatException
+                or ArgumentException)
+        {
+            throw new InvalidDataException(
+                "The protected archive password could not be read.",
+                error);
+        }
+    }
 
     public void SaveJob(BackupJob job)
     {
@@ -978,9 +1331,26 @@ public sealed class BackupDataService
         if (string.IsNullOrWhiteSpace(job.Name)
             || string.IsNullOrWhiteSpace(job.Source)
             || string.IsNullOrWhiteSpace(job.Destination)
+            || job.AdditionalDestinations is null
             || job.Schedule is null)
         {
             throw new InvalidDataException($"{Path.GetFileName(expectedPath)} is missing required job information.");
+        }
+
+        try
+        {
+            _ = NormalizeDestinationPaths(job.Destination, job.AdditionalDestinations);
+        }
+        catch (Exception error) when (
+            error is InvalidDataException
+                or ArgumentException
+                or IOException
+                or NotSupportedException
+                or System.Security.SecurityException)
+        {
+            throw new InvalidDataException(
+                $"{Path.GetFileName(expectedPath)} has invalid backup locations: {error.Message}",
+                error);
         }
 
         if (!IsSupportedArchiveFormat(job.ArchiveFormat))
@@ -1022,9 +1392,12 @@ public sealed class BackupDataService
     }
 
     public sealed record BackupArchiveResult(
-        string ArchivePath,
+        IReadOnlyList<string> ArchivePaths,
         IReadOnlyList<string> DeletedArchives,
-        IReadOnlyList<string> RetentionWarnings);
+        IReadOnlyList<string> RetentionWarnings)
+    {
+        public string ArchivePath => ArchivePaths[0];
+    }
 
     private string GetJobPath(string jobId)
     {

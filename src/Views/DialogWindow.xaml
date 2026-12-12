@@ -39,7 +39,9 @@
                                FontSize="18"
                                FontWeight="SemiBold"
                                VerticalAlignment="Center"
-                               Margin="0,0,40,0" />
+                               Margin="0,0,40,0"
+                               TextTrimming="CharacterEllipsis"
+                               ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}" />
                     <Button Width="32"
                             Height="32"
                             HorizontalAlignment="Right"
@@ -101,7 +103,8 @@
                     </ScrollViewer>
                 </Grid>
 
-                <StackPanel Grid.Row="2"
+                <StackPanel x:Name="ActionButtonsPanel"
+                            Grid.Row="2"
                             Orientation="Horizontal"
                             HorizontalAlignment="Right">
                     <Button x:Name="DeleteButton"

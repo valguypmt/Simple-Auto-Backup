@@ -4,7 +4,7 @@
         xmlns:loc="clr-namespace:SimpleAutoBackup.Services"
         Title="{loc:Translate CreateJobWindowTitle}"
         Width="590"
-        Height="420"
+        Height="620"
         ResizeMode="NoResize"
         WindowStartupLocation="CenterOwner"
         Background="{DynamicResource BackgroundBrush}"
@@ -22,20 +22,29 @@
                    FontWeight="SemiBold"
                    Margin="0,0,0,14" />
 
-        <Grid Grid.Row="1">
-            <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="120" />
-                <ColumnDefinition Width="*" />
-                <ColumnDefinition Width="Auto" />
-            </Grid.ColumnDefinitions>
-            <Grid.RowDefinitions>
-                <RowDefinition Height="Auto" />
-                <RowDefinition Height="Auto" />
-                <RowDefinition Height="Auto" />
-                <RowDefinition Height="Auto" />
-                <RowDefinition Height="Auto" />
-                <RowDefinition Height="Auto" />
-            </Grid.RowDefinitions>
+        <ScrollViewer Grid.Row="1"
+                      VerticalScrollBarVisibility="Auto"
+                      HorizontalScrollBarVisibility="Disabled">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" MinWidth="120" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
 
             <TextBlock Text="{loc:Translate JobName}" VerticalAlignment="Center" Margin="0,5,12,5" />
             <TextBox x:Name="NameTextBox"
@@ -69,7 +78,6 @@
                              Foreground="{DynamicResource TextBrush}"
                              Checked="SourceType_Checked" />
             </StackPanel>
-
             <TextBlock x:Name="SourceLabel"
                        Grid.Row="3"
                        Text="{loc:Translate SourceFolder}"
@@ -80,7 +88,6 @@
                     Style="{StaticResource ActionButtonStyle}"
                     Margin="8,5,0,5"
                     Click="BrowseSource_Click" />
-
             <TextBlock Grid.Row="4" Text="{loc:Translate BackupLocation}" VerticalAlignment="Center" Margin="0,5,12,5" />
             <TextBox x:Name="DestinationTextBox" Grid.Row="4" Grid.Column="1" Margin="0,5" />
             <Button Grid.Row="4" Grid.Column="2" Content="{loc:Translate Browse}"
@@ -88,26 +95,88 @@
                     Margin="8,5,0,5"
                     Click="BrowseDestination_Click" />
 
-            <TextBlock Grid.Row="5"
+            <StackPanel x:Name="AdditionalDestinationsPanel"
+                        Grid.Row="5"
+                        Grid.Column="1"
+                        Grid.ColumnSpan="2"
+                        Margin="0,8,0,5">
+                <StackPanel x:Name="AdditionalDestinationRows" />
+                <Button Content="{loc:Translate AddBackupLocation}"
+                        HorizontalAlignment="Left"
+                        Style="{StaticResource ActionButtonStyle}"
+                        Margin="0,2,0,5"
+                        Click="AddDestination_Click" />
+                <TextBlock Text="{loc:Translate BackupLocationsNote}"
+                           Foreground="{DynamicResource MutedBrush}"
+                           FontSize="11"
+                           TextWrapping="Wrap"
+                           Margin="0,0,0,3" />
+            </StackPanel>
+            <TextBlock Grid.Row="6"
                        Text="{loc:Translate ArchiveFormat}"
                        VerticalAlignment="Center"
                        Margin="0,5,12,5" />
-            <StackPanel Grid.Row="5"
+            <StackPanel Grid.Row="6"
                         Grid.Column="1"
                         Grid.ColumnSpan="2"
                         Orientation="Horizontal"
                         Margin="0,5">
-                <RadioButton x:Name="ZipArchiveFormatRadioButton"
+                <RadioButton x:Name="ZipArchiveRadioButton"
                              Content="{loc:Translate FormatZip}"
                              GroupName="ArchiveFormat"
                              Foreground="{DynamicResource TextBrush}"
                              Margin="0,0,16,0" />
-                <RadioButton x:Name="SevenZipArchiveFormatRadioButton"
+                <RadioButton x:Name="SevenZipArchiveRadioButton"
                              Content="{loc:Translate Format7z}"
                              GroupName="ArchiveFormat"
                              Foreground="{DynamicResource TextBrush}" />
             </StackPanel>
-        </Grid>
+            <CheckBox x:Name="ProtectArchiveCheckBox"
+                      Grid.Row="7"
+                      Grid.Column="1"
+                      Grid.ColumnSpan="2"
+                      Content="{loc:Translate ProtectArchivePassword}"
+                      Margin="0,8,0,5"
+                      Checked="ProtectArchiveChanged"
+                      Unchecked="ProtectArchiveChanged" />
+            <TextBlock x:Name="ArchivePasswordLabel"
+                       Grid.Row="8"
+                       Text="{loc:Translate ArchivePassword}"
+                       VerticalAlignment="Center"
+                       Margin="0,5,12,5"
+                       Visibility="Collapsed" />
+            <PasswordBox x:Name="ArchivePasswordBox"
+                         Grid.Row="8"
+                         Grid.Column="1"
+                         Grid.ColumnSpan="2"
+                         MaxLength="128"
+                         Margin="0,5"
+                         Visibility="Collapsed" />
+            <TextBlock x:Name="ArchivePasswordConfirmLabel"
+                       Grid.Row="9"
+                       Text="{loc:Translate ArchivePasswordConfirm}"
+                       VerticalAlignment="Center"
+                       Margin="0,5,12,5"
+                       Visibility="Collapsed" />
+            <PasswordBox x:Name="ArchivePasswordConfirmBox"
+                         Grid.Row="9"
+                         Grid.Column="1"
+                         Grid.ColumnSpan="2"
+                         MaxLength="128"
+                         Margin="0,5"
+                         Visibility="Collapsed" />
+            <TextBlock x:Name="ArchivePasswordNote"
+                       Grid.Row="10"
+                       Grid.Column="1"
+                       Grid.ColumnSpan="2"
+                       Text="{loc:Translate ArchivePasswordNote}"
+                       Foreground="{DynamicResource MutedBrush}"
+                       FontSize="11"
+                       TextWrapping="Wrap"
+                       Margin="0,4,0,0"
+                       Visibility="Collapsed" />
+            </Grid>
+        </ScrollViewer>
 
         <StackPanel Grid.Row="2"
                     Orientation="Horizontal"

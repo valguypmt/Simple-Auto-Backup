@@ -22,6 +22,9 @@ public sealed class BackupSchedule
     [JsonPropertyName("next_run_at")]
     public string? NextRunAt { get; set; }
 
+    [JsonPropertyName("paused")]
+    public bool IsPaused { get; set; }
+
     [JsonIgnore]
     public TimeSpan Interval =>
         TimeSpan.FromDays(Days) + TimeSpan.FromHours(Hours) + TimeSpan.FromMinutes(Minutes);
@@ -52,8 +55,14 @@ public sealed class BackupJob
     [JsonPropertyName("archive_format")]
     public string ArchiveFormat { get; set; } = ZipArchiveFormat;
 
+    [JsonPropertyName("archive_password_protected")]
+    public string? ArchivePasswordProtected { get; set; }
+
     [JsonPropertyName("destination")]
     public string Destination { get; set; } = "";
+
+    [JsonPropertyName("additional_destinations")]
+    public List<string> AdditionalDestinations { get; set; } = [];
 
     [JsonPropertyName("created_at")]
     public string CreatedAt { get; set; } = "";
@@ -68,10 +77,19 @@ public sealed class BackupJob
     public BackupSchedule Schedule { get; set; } = new();
 
     [JsonIgnore]
+    public IReadOnlyList<string> BackupDestinations =>
+        [Destination, .. AdditionalDestinations];
+
+    [JsonIgnore]
     public string NextBackupSummary
     {
         get
         {
+            if (Schedule.IsPaused)
+            {
+                return "Paused";
+            }
+
             if (!Schedule.Enabled)
             {
                 return "Manual";
@@ -130,6 +148,14 @@ public sealed class AppSettings
     public const string SystemTheme = "System";
     public const string LightTheme = "Light";
     public const string DarkTheme = "Dark";
+    public const string AppTheme = "App";
+    public const string TransparentTheme = "Transparent";
+    public const string TransparentDarkTheme = "TransparentDark";
+    public const string TransparentLightTheme = "TransparentLight";
+    public const string SmallWidgetSize = "Small";
+    public const string MediumWidgetSize = "Medium";
+    public const string LargeWidgetSize = "Large";
+    public const string ExtremeWidgetSize = "Extreme";
 
     [JsonPropertyName("theme")]
     public string Theme { get; set; } = SystemTheme;
@@ -167,11 +193,50 @@ public sealed class AppSettings
     [JsonPropertyName("minimize_to_tray")]
     public bool MinimizeToTray { get; set; } = true;
 
+    [JsonPropertyName("backup_widget_enabled")]
+    public bool BackupWidgetEnabled { get; set; } = true;
+
+    [JsonPropertyName("backup_widget_theme")]
+    public string BackupWidgetTheme { get; set; } = SystemTheme;
+
+    [JsonPropertyName("backup_widget_size")]
+    public string BackupWidgetSize { get; set; } = MediumWidgetSize;
+
+    [JsonPropertyName("backup_widget_opacity")]
+    public int BackupWidgetOpacity { get; set; } = 30;
+
+    [JsonPropertyName("backup_widget_app_system_opacity")]
+    public int BackupWidgetAppSystemOpacity { get; set; } = 100;
+
+    [JsonPropertyName("backup_widget_click_through")]
+    public bool BackupWidgetClickThrough { get; set; }
+
+    [JsonPropertyName("backup_widget_always_on_top")]
+    public bool BackupWidgetAlwaysOnTop { get; set; }
+
+    [JsonPropertyName("backup_widget_position_locked")]
+    public bool BackupWidgetPositionLocked { get; set; }
+
+    [JsonPropertyName("backup_widget_transparent_appearance")]
+    public bool BackupWidgetTransparentAppearance { get; set; }
+
+    [JsonPropertyName("backup_widget_start_position_enabled")]
+    public bool BackupWidgetUseSpecificStartPosition { get; set; } = true;
+
+    [JsonPropertyName("backup_widget_left")]
+    public double? BackupWidgetLeft { get; set; } = 0;
+
+    [JsonPropertyName("backup_widget_top")]
+    public double? BackupWidgetTop { get; set; } = 0;
+
     [JsonPropertyName("confirm_before_delete")]
     public bool ConfirmBeforeDelete { get; set; } = true;
 
     [JsonPropertyName("confirm_before_clear_logs")]
     public bool ConfirmBeforeClearLogs { get; set; } = true;
+
+    [JsonPropertyName("confirm_before_pause_resume")]
+    public bool ConfirmBeforePauseResume { get; set; } = true;
 
     public static AppSettings CreateDefault() => new();
 }

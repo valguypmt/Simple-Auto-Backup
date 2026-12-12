@@ -1,9 +1,14 @@
 bin/
 obj/
+publish/
 .vs/
 data/
 *.user
 *.suo
+*_wpftmp.csproj
 __pycache__/
 *.py[cod]
 /setting.json
+agents.md
+*.txt
+index.html

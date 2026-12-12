@@ -1,3 +1,4 @@
+using System.Windows;
 using System.Windows.Media;
 using SimpleAutoBackup.Models;
 using MediaColor = System.Windows.Media.Color;
@@ -7,14 +8,90 @@ namespace SimpleAutoBackup.Services;
 
 public static class ThemeService
 {
-    public static void Apply(System.Windows.Application application, string theme)
-    {
-        var isDark = theme switch
+    public static bool IsDarkTheme(string theme) =>
+        theme switch
         {
             AppSettings.DarkTheme => true,
             AppSettings.SystemTheme => IsSystemDarkTheme(),
             _ => false,
         };
+
+    public static void Apply(System.Windows.Application application, string theme)
+    {
+        ApplyPalette(application.Resources, CreatePalette(theme));
+    }
+
+    public static void Apply(Window window, string theme)
+    {
+        Apply(window, theme, 30);
+    }
+
+    public static void Apply(
+        Window window,
+        string theme,
+        int transparentOpacityPercent) =>
+        ApplyPalette(
+            window.Resources,
+            CreatePalette(theme, transparentOpacityPercent));
+
+    private static void ApplyPalette(
+        ResourceDictionary resources,
+        IReadOnlyDictionary<string, MediaColor> palette)
+    {
+        foreach (var (key, color) in palette)
+        {
+            resources[key] = new SolidColorBrush(color);
+        }
+    }
+
+    private static Dictionary<string, MediaColor> CreatePalette(
+        string theme,
+        int transparentOpacityPercent = 30)
+    {
+        if (theme is AppSettings.TransparentTheme
+            or AppSettings.TransparentDarkTheme
+            or AppSettings.TransparentLightTheme)
+        {
+            var useLightGlass = theme == AppSettings.TransparentLightTheme;
+            var opacity = (byte)Math.Round(
+                Math.Clamp(transparentOpacityPercent, 10, 100) * 255 / 100d);
+            var foreground = useLightGlass
+                ? MediaColor.FromRgb(0x12, 0x12, 0x12)
+                : MediaColor.FromRgb(0xFF, 0xFF, 0xFF);
+            var muted = useLightGlass
+                ? MediaColor.FromRgb(0x45, 0x45, 0x45)
+                : MediaColor.FromRgb(0xE0, 0xE0, 0xE0);
+            var tint = useLightGlass
+                ? MediaColor.FromRgb(0xFF, 0xFF, 0xFF)
+                : MediaColor.FromRgb(0x10, 0x10, 0x10);
+            var border = useLightGlass
+                ? MediaColor.FromRgb(0x22, 0x22, 0x22)
+                : MediaColor.FromRgb(0xF5, 0xF5, 0xF5);
+            return new Dictionary<string, MediaColor>
+            {
+                ["BackgroundBrush"] = MediaColor.FromArgb(opacity, tint.R, tint.G, tint.B),
+                ["PanelBrush"] = MediaColor.FromArgb(opacity, tint.R, tint.G, tint.B),
+                ["SurfaceBrush"] = MediaColor.FromArgb(opacity, tint.R, tint.G, tint.B),
+                ["BorderBrush"] = MediaColor.FromArgb(0x99, border.R, border.G, border.B),
+                ["RowDividerBrush"] = MediaColor.FromArgb(0x66, border.R, border.G, border.B),
+                ["TextBrush"] = foreground,
+                ["MutedBrush"] = muted,
+                ["PrimaryBrush"] = foreground,
+                ["HeaderBrush"] = MediaColor.FromArgb(opacity, tint.R, tint.G, tint.B),
+                ["DangerBrush"] = useLightGlass
+                    ? MediaColor.FromRgb(0xB3, 0x26, 0x1E)
+                    : MediaColor.FromRgb(0xFF, 0x7B, 0x72),
+                ["HoverBrush"] = MediaColor.FromArgb(0x44, border.R, border.G, border.B),
+                ["SelectedBrush"] = MediaColor.FromArgb(0x99, border.R, border.G, border.B),
+                ["OnPrimaryBrush"] = useLightGlass ? Colors.White : MediaColor.FromRgb(0x11, 0x11, 0x11),
+                ["ColumnHeaderBrush"] = MediaColor.FromArgb(opacity, tint.R, tint.G, tint.B),
+                ["RowHeaderBrush"] = MediaColor.FromArgb(opacity, tint.R, tint.G, tint.B),
+                ["ProgressTrackBrush"] = MediaColor.FromArgb(0x99, border.R, border.G, border.B),
+                ["DialogBadgeBrush"] = MediaColor.FromArgb(opacity, tint.R, tint.G, tint.B),
+            };
+        }
+
+        var isDark = IsDarkTheme(theme);
         var palette = isDark
             ? new Dictionary<string, MediaColor>
             {
@@ -56,11 +133,7 @@ public static class ThemeService
                 ["ProgressTrackBrush"] = MediaColor.FromRgb(0xE9, 0xE9, 0xE9),
                 ["DialogBadgeBrush"] = MediaColor.FromRgb(0xF0, 0xF0, 0xF0),
             };
-
-        foreach (var (key, color) in palette)
-        {
-            application.Resources[key] = new SolidColorBrush(color);
-        }
+        return palette;
     }
 
     private static bool IsSystemDarkTheme()

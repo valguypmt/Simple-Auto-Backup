@@ -36,14 +36,24 @@
                     CornerRadius="12"
                     Padding="14,10">
                 <Grid>
-                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <Grid Grid.Column="0"
+                          VerticalAlignment="Center">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
                         <Border Width="44"
                                 Height="44"
                                 CornerRadius="10"
                                 Background="White"
                                 BorderBrush="{DynamicResource PrimaryBrush}"
                                 BorderThickness="1"
-                                Margin="0,0,14,0">
+                                Margin="0,0,14,0"
+                                Grid.Column="0">
                             <Image Width="34"
                                    Height="34"
                                    Source="pack://application:,,,/assets/logo.png"
@@ -51,21 +61,26 @@
                                    HorizontalAlignment="Center"
                                    VerticalAlignment="Center" />
                         </Border>
-                        <StackPanel>
+                        <StackPanel Grid.Column="1">
                             <TextBlock x:Name="PageTitle"
                                        Text="{loc:Translate AppTitle}"
                                        FontSize="24"
                                        FontWeight="Bold"
-                                       Foreground="White" />
+                                       Foreground="White"
+                                       TextTrimming="CharacterEllipsis"
+                                       ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}" />
                             <TextBlock x:Name="PageSubtitle"
                                        Text="{loc:Translate AppSubtitle}"
                                        Foreground="#DDDDDD"
                                        FontSize="12"
-                                       Margin="0,3,0,0" />
+                                       Margin="0,3,0,0"
+                                       TextTrimming="CharacterEllipsis"
+                                       ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}" />
                         </StackPanel>
-                    </StackPanel>
+                    </Grid>
 
-                    <StackPanel Orientation="Horizontal"
+                    <StackPanel Grid.Column="1"
+                                Orientation="Horizontal"
                                 HorizontalAlignment="Right"
                                 VerticalAlignment="Center">
                         <Button Content="{loc:Translate CreateJob}"
@@ -91,28 +106,241 @@
             </Border>
 
             <Grid Grid.Row="1" Margin="0,26,0,0">
-                <Grid x:Name="HomePanel">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="*" />
+                </Grid.RowDefinitions>
+                <Border x:Name="ActiveBackupBanner"
+                        Grid.Row="0"
+                        Style="{StaticResource CardBorderStyle}"
+                        Margin="0,0,0,14"
+                        Padding="12,9"
+                        Visibility="Collapsed">
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <StackPanel Grid.Column="0"
+                                    VerticalAlignment="Center"
+                                    Margin="0,0,14,0">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <TextBlock x:Name="ActiveBackupJobNameText"
+                                           FontWeight="SemiBold"
+                                           TextTrimming="CharacterEllipsis"
+                                           ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}" />
+                                <TextBlock x:Name="ActiveBackupStatusText"
+                                           Grid.Column="1"
+                                           Foreground="{DynamicResource MutedBrush}"
+                                           Margin="12,0,0,0"
+                                           TextTrimming="CharacterEllipsis"
+                                           ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}" />
+                            </Grid>
+                            <ProgressBar x:Name="ActiveBackupProgressBar"
+                                         Height="7"
+                                         Minimum="0"
+                                         Maximum="100"
+                                         Margin="0,7,0,0"
+                                         Background="{DynamicResource ProgressTrackBrush}"
+                                         Foreground="{DynamicResource PrimaryBrush}"
+                                         BorderThickness="0" />
+                            <TextBlock x:Name="NextQueuedBackupText"
+                                       Foreground="{DynamicResource MutedBrush}"
+                                       FontSize="11"
+                                       TextWrapping="Wrap"
+                                       Margin="0,5,0,0"
+                                       Visibility="Collapsed" />
+                        </StackPanel>
+                        <Button x:Name="CancelActiveBackupButton"
+                                Grid.Column="1"
+                                Content="{loc:Translate CancelBackup}"
+                                Visibility="Collapsed"
+                                Style="{StaticResource DangerButtonStyle}"
+                                VerticalAlignment="Center"
+                                Click="CancelActiveBackupButton_Click" />
+                    </Grid>
+                </Border>
+
+                <Grid x:Name="HomePanel" Grid.Row="1">
                     <DataGrid x:Name="JobsGrid"
                               MouseDoubleClick="JobsGrid_MouseDoubleClick"
                               PreviewKeyDown="JobsGrid_PreviewKeyDown">
+                        <DataGrid.CellStyle>
+                            <Style TargetType="{x:Type DataGridCell}"
+                                   BasedOn="{StaticResource {x:Type DataGridCell}}">
+                                <Setter Property="HorizontalContentAlignment" Value="Left" />
+                                <Setter Property="VerticalContentAlignment" Value="Center" />
+                            </Style>
+                        </DataGrid.CellStyle>
+                        <DataGrid.ColumnHeaderStyle>
+                            <Style TargetType="{x:Type DataGridColumnHeader}"
+                                   BasedOn="{StaticResource {x:Type DataGridColumnHeader}}">
+                                <Setter Property="HorizontalContentAlignment" Value="Left" />
+                                <Setter Property="VerticalContentAlignment" Value="Center" />
+                            </Style>
+                        </DataGrid.ColumnHeaderStyle>
                         <DataGrid.Columns>
                             <DataGridTextColumn Header="{loc:Translate ColumnJobName}"
                                                 Binding="{Binding Name}"
-                                                Width="170" />
+                                                Width="140">
+                                <DataGridTextColumn.ElementStyle>
+                                    <Style TargetType="{x:Type TextBlock}">
+                                        <Setter Property="TextAlignment" Value="Center" />
+                                        <Setter Property="HorizontalAlignment" Value="Stretch" />
+                                        <Setter Property="VerticalAlignment" Value="Center" />
+                                        <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+                                        <Setter Property="ToolTip" Value="{Binding Name}" />
+                                    </Style>
+                                </DataGridTextColumn.ElementStyle>
+                            </DataGridTextColumn>
                             <DataGridTextColumn Header="{loc:Translate ColumnSource}"
                                                 Binding="{Binding Source}"
-                                                Width="*" />
-                            <DataGridTextColumn Header="{loc:Translate ColumnDestination}"
-                                                Binding="{Binding Destination}"
-                                                Width="*" />
-                            <DataGridTextColumn Header="{loc:Translate ColumnNextBackup}"
-                                                Binding="{Binding NextBackupSummary}"
-                                                Width="140" />
+                                                Width="1.12*">
+                                <DataGridTextColumn.ElementStyle>
+                                    <Style TargetType="{x:Type TextBlock}">
+                                        <Setter Property="TextAlignment" Value="Left" />
+                                        <Setter Property="HorizontalAlignment" Value="Stretch" />
+                                        <Setter Property="VerticalAlignment" Value="Center" />
+                                        <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+                                        <Setter Property="ToolTip" Value="{Binding Source}" />
+                                    </Style>
+                                </DataGridTextColumn.ElementStyle>
+                            </DataGridTextColumn>
+                            <DataGridTemplateColumn Header="{loc:Translate ColumnDestination}"
+                                                    Width="*">
+                                <DataGridTemplateColumn.CellTemplate>
+                                    <DataTemplate>
+                                        <StackPanel VerticalAlignment="Center">
+                                            <TextBlock Text="{Binding Destination}"
+                                                       TextAlignment="Left"
+                                                       TextTrimming="CharacterEllipsis"
+                                                       VerticalAlignment="Center"
+                                                       ToolTip="{Binding Destination}" />
+                                            <TextBlock FontSize="10"
+                                                       Foreground="{DynamicResource MutedBrush}"
+                                                       TextAlignment="Left"
+                                                       VerticalAlignment="Center">
+                                                <TextBlock.Style>
+                                                    <Style TargetType="{x:Type TextBlock}">
+                                                        <Setter Property="Visibility"
+                                                                Value="Visible" />
+                                                        <Style.Triggers>
+                                                            <DataTrigger Binding="{Binding AdditionalDestinations.Count, Mode=OneWay}"
+                                                                         Value="0">
+                                                                <Setter Property="Visibility"
+                                                                        Value="Collapsed" />
+                                                            </DataTrigger>
+                                                        </Style.Triggers>
+                                                    </Style>
+                                                </TextBlock.Style>
+                                                <Run Text="{loc:Translate BackupLocationsMorePrefix}" />
+                                                <Run Text="{Binding AdditionalDestinations.Count, Mode=OneWay}" />
+                                                <Run Text="{loc:Translate BackupLocationsMoreSuffix}" />
+                                            </TextBlock>
+                                        </StackPanel>
+                                    </DataTemplate>
+                                </DataGridTemplateColumn.CellTemplate>
+                            </DataGridTemplateColumn>
+                            <DataGridTemplateColumn Header="{loc:Translate ColumnStatus}"
+                                                    Width="100">
+                                <DataGridTemplateColumn.CellTemplate>
+                                    <DataTemplate>
+                                        <Grid VerticalAlignment="Center">
+                                            <TextBlock Text="{Binding NextBackupSummary}"
+                                                       TextAlignment="Center"
+                                                       HorizontalAlignment="Stretch"
+                                                       VerticalAlignment="Center"
+                                                       TextWrapping="Wrap"
+                                                       ToolTip="{Binding NextBackupSummary}" />
+                                            <TextBlock Text="{loc:Translate Paused}"
+                                                       TextAlignment="Center"
+                                                       HorizontalAlignment="Stretch"
+                                                       VerticalAlignment="Center"
+                                                       TextTrimming="CharacterEllipsis"
+                                                       ToolTip="{Binding NextBackupSummary}">
+                                                <TextBlock.Style>
+                                                    <Style TargetType="{x:Type TextBlock}">
+                                                        <Setter Property="Visibility"
+                                                                Value="Collapsed" />
+                                                        <Style.Triggers>
+                                                            <DataTrigger Binding="{Binding Schedule.IsPaused}"
+                                                                         Value="True">
+                                                                <Setter Property="Visibility"
+                                                                        Value="Visible" />
+                                                            </DataTrigger>
+                                                        </Style.Triggers>
+                                                    </Style>
+                                                </TextBlock.Style>
+                                            </TextBlock>
+                                        </Grid>
+                                    </DataTemplate>
+                                </DataGridTemplateColumn.CellTemplate>
+                            </DataGridTemplateColumn>
+                            <DataGridTemplateColumn Header="{loc:Translate ColumnActions}"
+                                                    Width="160">
+                                <DataGridTemplateColumn.CellTemplate>
+                                    <DataTemplate>
+                                        <StackPanel Orientation="Horizontal"
+                                                    VerticalAlignment="Center">
+                                            <Button Content="{loc:Translate Delete}"
+                                                    Style="{StaticResource ActionButtonStyle}"
+                                                    Width="64"
+                                                    Padding="4,3"
+                                                    Margin="0,0,4,0"
+                                                    Click="JobListDeleteButton_Click" />
+                                            <Button Style="{StaticResource ActionButtonStyle}"
+                                                    Width="64"
+                                                    Padding="4,3"
+                                                    IsEnabled="{Binding Schedule.Enabled}"
+                                                    Click="JobListPauseButton_Click">
+                                                <Button.Content>
+                                                    <Grid>
+                                                        <TextBlock Text="{loc:Translate Pause}">
+                                                            <TextBlock.Style>
+                                                                <Style TargetType="{x:Type TextBlock}">
+                                                                    <Setter Property="Visibility"
+                                                                            Value="Visible" />
+                                                                    <Style.Triggers>
+                                                                        <DataTrigger Binding="{Binding Schedule.IsPaused}"
+                                                                                     Value="True">
+                                                                            <Setter Property="Visibility"
+                                                                                    Value="Collapsed" />
+                                                                        </DataTrigger>
+                                                                    </Style.Triggers>
+                                                                </Style>
+                                                            </TextBlock.Style>
+                                                        </TextBlock>
+                                                        <TextBlock Text="{loc:Translate Resume}">
+                                                            <TextBlock.Style>
+                                                                <Style TargetType="{x:Type TextBlock}">
+                                                                    <Setter Property="Visibility"
+                                                                            Value="Collapsed" />
+                                                                    <Style.Triggers>
+                                                                        <DataTrigger Binding="{Binding Schedule.IsPaused}"
+                                                                                     Value="True">
+                                                                            <Setter Property="Visibility"
+                                                                                    Value="Visible" />
+                                                                        </DataTrigger>
+                                                                    </Style.Triggers>
+                                                                </Style>
+                                                            </TextBlock.Style>
+                                                        </TextBlock>
+                                                    </Grid>
+                                                </Button.Content>
+                                            </Button>
+                                        </StackPanel>
+                                    </DataTemplate>
+                                </DataGridTemplateColumn.CellTemplate>
+                            </DataGridTemplateColumn>
                         </DataGrid.Columns>
                     </DataGrid>
                 </Grid>
 
-                <Grid x:Name="DetailsPanel" Visibility="Collapsed">
+                <Grid x:Name="DetailsPanel" Grid.Row="1" Visibility="Collapsed">
                     <ScrollViewer VerticalScrollBarVisibility="Auto">
                         <StackPanel>
                             <StackPanel Orientation="Horizontal" Margin="0,0,0,12">
@@ -131,68 +359,113 @@
                                         <ColumnDefinition Width="*" />
                                         <ColumnDefinition Width="Auto" />
                                     </Grid.ColumnDefinitions>
-                                    <Grid.RowDefinitions>
-                                        <RowDefinition Height="Auto" />
-                                        <RowDefinition Height="Auto" />
-                                        <RowDefinition Height="Auto" />
-                                        <RowDefinition Height="Auto" />
-                                        <RowDefinition Height="Auto" />
-                                        <RowDefinition Height="Auto" />
-                                    </Grid.RowDefinitions>
+                                    <StackPanel Grid.Column="0"
+                                                Grid.ColumnSpan="2">
+                                        <Grid Margin="0,0,0,3">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="140" />
+                                                <ColumnDefinition Width="*" />
+                                            </Grid.ColumnDefinitions>
+                                            <TextBlock Text="{loc:Translate ColumnJobName}"
+                                                       Foreground="{DynamicResource MutedBrush}"
+                                                       FontWeight="SemiBold"
+                                                       FontSize="11"
+                                                       TextWrapping="Wrap"
+                                                       Margin="0,3,12,3" />
+                                            <TextBox x:Name="JobNameTextBox"
+                                                     Grid.Column="1"
+                                                     VerticalAlignment="Center"
+                                                     Margin="0,3"
+                                                     MaxLength="40" />
+                                        </Grid>
+                                        <Grid Margin="0,0,0,3">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="140" />
+                                                <ColumnDefinition Width="*" />
+                                            </Grid.ColumnDefinitions>
+                                            <TextBlock x:Name="SourceLabel"
+                                                       Text="{loc:Translate SourceFileLabel}"
+                                                       Foreground="{DynamicResource MutedBrush}"
+                                                       FontWeight="SemiBold"
+                                                       FontSize="11"
+                                                       TextWrapping="Wrap"
+                                                       Margin="0,3,12,3" />
+                                            <TextBox x:Name="JobSourceTextBox"
+                                                     Grid.Column="1"
+                                                     VerticalAlignment="Center"
+                                                     Margin="0,3" />
+                                        </Grid>
+                                        <Grid Margin="0,0,0,3">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="140" />
+                                                <ColumnDefinition Width="*" />
+                                            </Grid.ColumnDefinitions>
+                                            <TextBlock Text="{loc:Translate ColumnDestination}"
+                                                       Foreground="{DynamicResource MutedBrush}"
+                                                       FontWeight="SemiBold"
+                                                       FontSize="11"
+                                                       TextWrapping="Wrap"
+                                                       Margin="0,3,12,3" />
+                                            <TextBox x:Name="JobDestinationTextBox"
+                                                     Grid.Column="1"
+                                                     VerticalAlignment="Center"
+                                                     Margin="0,3"
+                                                     TextWrapping="Wrap" />
+                                        </Grid>
+                                        <Grid Margin="0,0,0,3">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="140" />
+                                                <ColumnDefinition Width="*" />
+                                            </Grid.ColumnDefinitions>
+                                            <TextBlock Text="{loc:Translate LastBackupLabel}"
+                                                       Foreground="{DynamicResource MutedBrush}"
+                                                       FontWeight="SemiBold"
+                                                       FontSize="11"
+                                                       TextWrapping="Wrap"
+                                                       Margin="0,3,12,3" />
+                                            <TextBlock x:Name="LastRunValue"
+                                                       Grid.Column="1"
+                                                       Margin="0,3" />
+                                        </Grid>
+                                        <Grid>
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="140" />
+                                                <ColumnDefinition Width="*" />
+                                            </Grid.ColumnDefinitions>
+                                            <TextBlock Text="{loc:Translate ColumnNextBackup}"
+                                                       Foreground="{DynamicResource MutedBrush}"
+                                                       FontWeight="SemiBold"
+                                                       FontSize="11"
+                                                       TextWrapping="Wrap"
+                                                       Margin="0,3,12,3" />
+                                            <TextBlock x:Name="NextBackupValue"
+                                                       Grid.Column="1"
+                                                       TextWrapping="Wrap"
+                                                       Margin="0,3" />
+                                        </Grid>
+                                        <Grid>
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="140" />
+                                                <ColumnDefinition Width="*" />
+                                            </Grid.ColumnDefinitions>
+                                            <TextBlock Text="{loc:Translate PasswordProtection}"
+                                                       Foreground="{DynamicResource MutedBrush}"
+                                                       FontWeight="SemiBold"
+                                                       FontSize="11"
+                                                       TextWrapping="Wrap"
+                                                       Margin="0,3,12,3" />
+                                            <TextBlock x:Name="ArchivePasswordStatusValue"
+                                                       Grid.Column="1"
+                                                       Margin="0,3" />
+                                        </Grid>
+                                        <TextBlock Text="{loc:Translate BackupRunsWhileOpen}"
+                                                   Foreground="{DynamicResource MutedBrush}"
+                                                   FontSize="11"
+                                                   TextWrapping="Wrap"
+                                                   Margin="0,8,0,0" />
+                                    </StackPanel>
 
-                                    <TextBlock Text="{loc:Translate ColumnJobName}"
-                                               Foreground="{DynamicResource MutedBrush}"
-                                               FontWeight="SemiBold"
-                                               FontSize="11"
-                                               Margin="0,5,12,5" />
-                                    <TextBox x:Name="JobNameTextBox"
-                                             Grid.Column="1"
-                                             Margin="0,5"
-                                             MaxLength="40" />
-                                    <TextBlock Grid.Row="1"
-                                               Text="{loc:Translate SourceFileLabel}"
-                                               x:Name="SourceLabel"
-                                               Foreground="{DynamicResource MutedBrush}"
-                                               FontWeight="SemiBold"
-                                               FontSize="11"
-                                               Margin="0,5,12,5" />
-                                    <TextBox x:Name="JobSourceTextBox"
-                                             Grid.Row="1"
-                                             Grid.Column="1"
-                                             Margin="0,5" />
-                                    <TextBlock Grid.Row="2"
-                                               Text="{loc:Translate ColumnDestination}"
-                                               Foreground="{DynamicResource MutedBrush}"
-                                               FontWeight="SemiBold"
-                                               FontSize="11"
-                                               Margin="0,5,12,5" />
-                                    <TextBox x:Name="JobDestinationTextBox"
-                                             Grid.Row="2"
-                                             Grid.Column="1"
-                                             Margin="0,5" />
-                                    <TextBlock Grid.Row="3"
-                                               Text="{loc:Translate LastBackupLabel}"
-                                               Foreground="{DynamicResource MutedBrush}"
-                                               FontWeight="SemiBold"
-                                               FontSize="11"
-                                               Margin="0,5,12,5" />
-                                    <TextBlock x:Name="LastRunValue"
-                                               Grid.Row="3"
-                                               Grid.Column="1"
-                                               Margin="0,5" />
-                                    <TextBlock Grid.Row="4"
-                                               Text="{loc:Translate ColumnNextBackup}"
-                                               Foreground="{DynamicResource MutedBrush}"
-                                               FontWeight="SemiBold"
-                                               FontSize="11"
-                                               Margin="0,5,12,5" />
-                                    <TextBlock x:Name="NextBackupValue"
-                                               Grid.Row="4"
-                                               Grid.Column="1"
-                                               Margin="0,5" />
                                     <StackPanel Grid.Column="2"
-                                                Grid.Row="0"
-                                                Grid.RowSpan="3"
                                                 VerticalAlignment="Center"
                                                 HorizontalAlignment="Right"
                                                 Margin="18,0,0,0">
@@ -208,21 +481,42 @@
                                                 Width="164"
                                                 Height="38"
                                                 Style="{StaticResource PrimaryButtonStyle}"
+                                                Margin="0,0,0,6"
                                                 Click="SaveJobChangesButton_Click" />
                                         <Button Content="{loc:Translate ResetChanges}"
                                                 Width="164"
                                                 Height="38"
-                                                Margin="0,6,0,0"
                                                 Style="{StaticResource ActionButtonStyle}"
+                                                Margin="0,0,0,6"
                                                 Click="ResetJobChangesButton_Click" />
+                                        <Button Content="{loc:Translate EditJobSettings}"
+                                                Width="164"
+                                                Height="38"
+                                                Style="{StaticResource ActionButtonStyle}"
+                                                Margin="0,0,0,6"
+                                                Click="EditJobSettingsButton_Click" />
+                                        <Button Content="{loc:Translate ChangePassword}"
+                                                Width="164"
+                                                Height="38"
+                                                Style="{StaticResource ActionButtonStyle}"
+                                                Margin="0,0,0,6"
+                                                Click="ChangePasswordButton_Click" />
+                                        <Button x:Name="CurrentJobPauseButton"
+                                                Width="164"
+                                                Height="38"
+                                                Style="{StaticResource ActionButtonStyle}"
+                                                Click="CurrentJobPauseButton_Click">
+                                            <Button.Content>
+                                                <Grid>
+                                                    <TextBlock x:Name="CurrentJobPauseText"
+                                                               Text="{loc:Translate PauseJob}" />
+                                                    <TextBlock x:Name="CurrentJobResumeText"
+                                                               Text="{loc:Translate ResumeJob}"
+                                                               Visibility="Collapsed" />
+                                                </Grid>
+                                            </Button.Content>
+                                        </Button>
                                     </StackPanel>
-                                    <TextBlock Grid.Row="5"
-                                               Grid.ColumnSpan="3"
-                                               Text="{loc:Translate BackupRunsWhileOpen}"
-                                               Foreground="{DynamicResource MutedBrush}"
-                                               FontSize="11"
-                                               TextWrapping="Wrap"
-                                               Margin="0,12,0,0" />
                                 </Grid>
                             </Border>
 
@@ -350,18 +644,20 @@
                                     <StackPanel Grid.Column="1"
                                                 Orientation="Horizontal"
                                                 VerticalAlignment="Center">
-                                        <RadioButton x:Name="JobZipArchiveFormatRadioButton"
+                                        <RadioButton x:Name="JobZipArchiveRadioButton"
                                                      Content="{loc:Translate FormatZip}"
                                                      GroupName="JobArchiveFormat"
                                                      Foreground="{DynamicResource TextBrush}"
+                                                     VerticalAlignment="Center"
                                                      Margin="0,0,16,0" />
-                                        <RadioButton x:Name="JobSevenZipArchiveFormatRadioButton"
+                                        <RadioButton x:Name="JobSevenZipArchiveRadioButton"
                                                      Content="{loc:Translate Format7z}"
                                                      GroupName="JobArchiveFormat"
-                                                     Foreground="{DynamicResource TextBrush}" />
-                                        <Button Content="{loc:Translate SaveFormat}"
+                                                     Foreground="{DynamicResource TextBrush}"
+                                                     VerticalAlignment="Center"
+                                                     Margin="0,0,12,0" />
+                                        <Button Content="{loc:Translate SaveArchiveFormat}"
                                                 Height="38"
-                                                Margin="16,0,0,0"
                                                 Style="{StaticResource PrimaryButtonStyle}"
                                                 Click="SaveArchiveFormatButton_Click" />
                                     </StackPanel>
@@ -420,7 +716,9 @@
                         <TextBlock Text="{loc:Translate RecentActivity}"
                                    FontSize="24"
                                    FontWeight="Bold"
-                                   Foreground="White" />
+                                   Foreground="White"
+                                   TextTrimming="CharacterEllipsis"
+                                   ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}" />
                         <TextBlock x:Name="LogScopeText"
                                    Text="{loc:Translate LogsAllJobs}"
                                    Foreground="#DDDDDD"
@@ -446,10 +744,24 @@
                             <DataGrid.Columns>
                                 <DataGridTextColumn Header="{loc:Translate ColumnTime}"
                                                     Binding="{Binding DisplayTime}"
-                                                    Width="110" />
+                                                    Width="110">
+                                    <DataGridTextColumn.ElementStyle>
+                                        <Style TargetType="{x:Type TextBlock}">
+                                            <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+                                            <Setter Property="ToolTip" Value="{Binding DisplayTime}" />
+                                        </Style>
+                                    </DataGridTextColumn.ElementStyle>
+                                </DataGridTextColumn>
                                 <DataGridTextColumn Header="{loc:Translate ColumnEvent}"
                                                     Binding="{Binding DisplayMessage}"
-                                                    Width="*" />
+                                                    Width="*">
+                                    <DataGridTextColumn.ElementStyle>
+                                        <Style TargetType="{x:Type TextBlock}">
+                                            <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+                                            <Setter Property="ToolTip" Value="{Binding DisplayMessage}" />
+                                        </Style>
+                                    </DataGridTextColumn.ElementStyle>
+                                </DataGridTextColumn>
                             </DataGrid.Columns>
                         </DataGrid>
                         <Button Grid.Row="1"

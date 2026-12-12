@@ -38,6 +38,21 @@ public sealed class AppSettingsService
                 error);
         }
 
+        if (settings.BackupWidgetTheme == AppSettings.TransparentTheme
+            || settings.BackupWidgetTransparentAppearance)
+        {
+            settings.BackupWidgetTheme = AppSettings.TransparentDarkTheme;
+            settings.BackupWidgetTransparentAppearance = false;
+        }
+        else if (settings.BackupWidgetTheme == AppSettings.DarkTheme)
+        {
+            settings.BackupWidgetTheme = AppSettings.TransparentDarkTheme;
+        }
+        else if (settings.BackupWidgetTheme == AppSettings.LightTheme)
+        {
+            settings.BackupWidgetTheme = AppSettings.TransparentLightTheme;
+        }
+
         Validate(settings);
         return settings;
     }
@@ -63,6 +78,35 @@ public sealed class AppSettingsService
                 or AppSettings.ChineseLanguage))
         {
             throw new InvalidDataException("setting.json has an invalid language value.");
+        }
+
+        if (settings.BackupWidgetTheme is not (
+                AppSettings.AppTheme
+                or AppSettings.SystemTheme
+                or AppSettings.TransparentDarkTheme
+                or AppSettings.TransparentLightTheme))
+        {
+            throw new InvalidDataException("setting.json has an invalid backup_widget_theme value.");
+        }
+
+        if (settings.BackupWidgetSize is not (
+                AppSettings.SmallWidgetSize
+                or AppSettings.MediumWidgetSize
+                or AppSettings.LargeWidgetSize
+                or AppSettings.ExtremeWidgetSize))
+        {
+            throw new InvalidDataException("setting.json has an invalid backup_widget_size value.");
+        }
+
+        if (settings.BackupWidgetOpacity is < 10 or > 100)
+        {
+            throw new InvalidDataException("setting.json has an invalid backup_widget_opacity value.");
+        }
+
+        if (settings.BackupWidgetAppSystemOpacity is < 10 or > 100)
+        {
+            throw new InvalidDataException(
+                "setting.json has an invalid backup_widget_app_system_opacity value.");
         }
 
         if (settings.LogsWidth < 220)

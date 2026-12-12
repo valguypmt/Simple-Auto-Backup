@@ -26,6 +26,7 @@ public partial class AppDialogWindow : Window
         SetIcon(image);
         if (buttons == MessageBoxButton.YesNo)
         {
+            SetActionButtonOrder(PrimaryButton, SecondaryButton, DeleteButton);
             Result = MessageBoxResult.No;
             SecondaryButton.Content = LocalizationService.Instance["No"];
             SecondaryButton.IsDefault = true;
@@ -67,6 +68,15 @@ public partial class AppDialogWindow : Window
     public MessageBoxResult Result { get; private set; }
 
     public MissingSourceChoice SourceChoice { get; private set; } = MissingSourceChoice.Cancel;
+
+    private void SetActionButtonOrder(params System.Windows.Controls.Button[] buttons)
+    {
+        ActionButtonsPanel.Children.Clear();
+        foreach (var button in buttons)
+        {
+            ActionButtonsPanel.Children.Add(button);
+        }
+    }
 
     private void SetIcon(MessageBoxImage image)
     {

@@ -1,0 +1,174 @@
+<Window x:Class="SimpleAutoBackup.Views.BackupStatusWidget"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:loc="clr-namespace:SimpleAutoBackup.Services"
+        Width="170"
+        SizeToContent="Height"
+        ResizeMode="NoResize"
+        WindowStyle="None"
+        AllowsTransparency="True"
+        ShowInTaskbar="False"
+        WindowStartupLocation="Manual"
+        Background="Transparent"
+        Foreground="{DynamicResource TextBrush}"
+        FontFamily="Segoe UI">
+    <Window.Resources>
+        <Style TargetType="{x:Type TextBlock}">
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding IsTransparentTheme, RelativeSource={RelativeSource AncestorType={x:Type Window}}}"
+                             Value="True">
+                    <Setter Property="Effect">
+                        <Setter.Value>
+                            <DropShadowEffect Color="#000000"
+                                              BlurRadius="2"
+                                              ShadowDepth="1"
+                                              Opacity="0.9" />
+                        </Setter.Value>
+                    </Setter>
+                </DataTrigger>
+                <MultiDataTrigger>
+                    <MultiDataTrigger.Conditions>
+                        <Condition Binding="{Binding IsTransparentTheme, RelativeSource={RelativeSource AncestorType={x:Type Window}}}"
+                                   Value="True" />
+                        <Condition Binding="{Binding IsLightTransparentTheme, RelativeSource={RelativeSource AncestorType={x:Type Window}}}"
+                                   Value="True" />
+                    </MultiDataTrigger.Conditions>
+                    <Setter Property="Effect">
+                        <Setter.Value>
+                            <DropShadowEffect Color="#FFFFFF"
+                                              BlurRadius="2"
+                                              ShadowDepth="1"
+                                              Opacity="0.85" />
+                        </Setter.Value>
+                    </Setter>
+                </MultiDataTrigger>
+            </Style.Triggers>
+        </Style>
+    </Window.Resources>
+    <Grid Margin="4"
+          MouseLeftButtonDown="Widget_MouseLeftButtonDown">
+        <Grid.ContextMenu>
+            <ContextMenu Opened="WidgetContextMenu_Opened">
+                <MenuItem x:Name="ClickThroughMenuItem"
+                          Header="{loc:Translate PreferenceWidgetClickThrough}"
+                          IsCheckable="True"
+                          Click="ClickThroughMenuItem_Click" />
+                <MenuItem x:Name="AlwaysOnTopMenuItem"
+                          Header="{loc:Translate PreferenceWidgetAlwaysOnTop}"
+                          IsCheckable="True"
+                          Click="AlwaysOnTopMenuItem_Click" />
+                <MenuItem x:Name="LockPositionMenuItem"
+                          Header="{loc:Translate PreferenceWidgetLockPosition}"
+                          IsCheckable="True"
+                          Click="LockPositionMenuItem_Click" />
+            </ContextMenu>
+        </Grid.ContextMenu>
+        <Border x:Name="WidgetBorder"
+                CornerRadius="8">
+            <Border.LayoutTransform>
+                <ScaleTransform x:Name="WidgetScaleTransform" />
+            </Border.LayoutTransform>
+            <Border.Style>
+                <Style TargetType="{x:Type Border}">
+                    <Setter Property="Background" Value="{DynamicResource PanelBrush}" />
+                    <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}" />
+                    <Setter Property="BorderThickness" Value="1" />
+                    <Setter Property="Padding" Value="8" />
+                    <Setter Property="Effect">
+                        <Setter.Value>
+                            <DropShadowEffect Color="#000000"
+                                              BlurRadius="18"
+                                              ShadowDepth="2"
+                                              Opacity="0.22" />
+                        </Setter.Value>
+                    </Setter>
+                </Style>
+            </Border.Style>
+            <Grid>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
+                <Grid Margin="0,0,0,4">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <TextBlock x:Name="HeadingText"
+                               Text="{loc:Translate BackupWidgetTitle}"
+                               FontSize="10"
+                               FontWeight="SemiBold"
+                               VerticalAlignment="Center"
+                               Margin="0,0,10,0" />
+                    <Button x:Name="OpenAppButton"
+                            Grid.Column="1"
+                            Content="{loc:Translate BackupWidgetOpenApp}"
+                            Style="{StaticResource ActionButtonStyle}"
+                            FontSize="9"
+                            Padding="4,2"
+                            Click="OpenAppButton_Click" />
+                </Grid>
+                <TextBlock x:Name="EmptyStateText"
+                           Grid.Row="1"
+                           Text="{loc:Translate BackupWidgetNoUpcoming}"
+                           FontSize="10"
+                           Foreground="{DynamicResource MutedBrush}"
+                           VerticalAlignment="Top"
+                           Visibility="Collapsed" />
+                <ItemsControl x:Name="JobsItemsControl"
+                              Grid.Row="1">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <StackPanel Margin="0,0,0,3">
+                                <Border Height="1"
+                                        Background="{DynamicResource BorderBrush}"
+                                        Margin="0,0,0,4" />
+                                <TextBlock Text="{Binding JobName}"
+                                           FontSize="9"
+                                           FontWeight="SemiBold"
+                                           TextTrimming="CharacterEllipsis"
+                                           ToolTip="{Binding JobName}"
+                                           Margin="0,0,0,2" />
+                                <Grid Margin="0,0,0,3">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Text="{Binding Status}"
+                                               FontSize="9"
+                                               Foreground="{DynamicResource MutedBrush}"
+                                               TextWrapping="Wrap"
+                                               ToolTip="{Binding Status}" />
+                                    <Button Grid.Column="1"
+                                            Content="{Binding CancelButtonText}"
+                                            Visibility="{Binding CancelButtonVisibility}"
+                                            IsEnabled="{Binding CanCancel}"
+                                            Style="{StaticResource DangerButtonStyle}"
+                                            FontSize="8"
+                                            Padding="4,2"
+                                            Margin="5,0,0,0"
+                                            Click="CancelBackupButton_Click" />
+                                </Grid>
+                                <ProgressBar Height="4"
+                                             Minimum="0"
+                                             Maximum="100"
+                                             Value="{Binding ProgressValue}"
+                                             IsIndeterminate="{Binding IsIndeterminate}"
+                                             Background="{DynamicResource ProgressTrackBrush}"
+                                             Foreground="{DynamicResource PrimaryBrush}"
+                                             BorderThickness="0" />
+                                <TextBlock Text="{Binding CurrentFile}"
+                                           Visibility="{Binding CurrentFileVisibility}"
+                                           Foreground="{DynamicResource MutedBrush}"
+                                           FontSize="8"
+                                           TextTrimming="CharacterEllipsis"
+                                           ToolTip="{Binding CurrentFile}"
+                                           Margin="0,2,0,0" />
+                            </StackPanel>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </Grid>
+        </Border>
+    </Grid>
+</Window>
