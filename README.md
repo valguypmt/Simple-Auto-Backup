@@ -56,8 +56,6 @@ The app builds an archive in a temporary file, stages copies in any additional d
 ```text
 .
 ├── App.xaml / App.xaml.cs                        # Shared UI resources and application startup
-├── LICENSE.md                                    # MIT license
-├── README.md                                     # Project overview and usage
 ├── SimpleAutoBackup.csproj                       # .NET, WPF, resources, and package references
 ├── assets/                                       # App icon, logo, and preview image
 └── src/                                          # Application source
