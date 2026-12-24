@@ -7,6 +7,7 @@ using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Navigation;
 using System.Windows.Threading;
+using System.Windows.Media.Imaging;
 using SimpleAutoBackup.Models;
 using SimpleAutoBackup.Services;
 using SimpleAutoBackup.Views;
@@ -35,7 +36,7 @@ public partial class MainWindow : Window
         Interval = TimeSpan.FromMilliseconds(400),
     };
     private readonly HashSet<string> _activeBackupJobIds = new(StringComparer.Ordinal);
-    private readonly System.Drawing.Icon _trayIconImage;
+    private System.Drawing.Icon? _trayIconImage;
     private readonly Forms.NotifyIcon _trayIcon;
     private readonly Forms.ToolStripMenuItem _trayOpenMenuItem;
     private readonly Forms.ToolStripMenuItem _trayExitMenuItem;
@@ -82,17 +83,13 @@ public partial class MainWindow : Window
         }
         LocalizationService.Instance.SetLanguage(_settings.Language);
         ThemeService.Apply(System.Windows.Application.Current, _settings.Theme);
-
-        var executablePath = Environment.ProcessPath
-            ?? throw new InvalidOperationException("Could not determine the app's executable path.");
-        _trayIconImage = System.Drawing.Icon.ExtractAssociatedIcon(executablePath)
-            ?? throw new InvalidOperationException("Could not load the app's tray icon.");
+        _trayIconImage = null;
         _trayIcon = new Forms.NotifyIcon
         {
-            Icon = _trayIconImage,
             Text = LocalizationService.Instance["AppTitle"],
             Visible = false,
         };
+        SyncHeaderLogo();
         var trayMenu = new Forms.ContextMenuStrip();
         _trayOpenMenuItem = new Forms.ToolStripMenuItem(LocalizationService.Instance["TrayOpen"]);
         _trayOpenMenuItem.Click += (_, _) => RestoreFromTray();
@@ -1148,7 +1145,31 @@ public partial class MainWindow : Window
         _trayIcon.Visible = false;
         _trayIcon.ContextMenuStrip?.Dispose();
         _trayIcon.Dispose();
-        _trayIconImage.Dispose();
+        _trayIconImage?.Dispose();
+    }
+
+    private void SyncHeaderLogo()
+    {
+        var isDark = ThemeService.IsDarkTheme(_settings.Theme);
+        HeaderLogo.Source = new System.Windows.Media.Imaging.BitmapImage(
+            new Uri(ThemeService.GetLogoPngResource(_settings.Theme), UriKind.Absolute));
+        HeaderLogoBorder.Background = new System.Windows.Media.SolidColorBrush(
+            isDark
+                ? System.Windows.Media.Color.FromRgb(0x10, 0x10, 0x10)
+                : System.Windows.Media.Colors.White);
+
+        Icon = System.Windows.Media.Imaging.BitmapFrame.Create(
+            new Uri(ThemeService.GetLogoIcoResource(_settings.Theme), UriKind.Absolute));
+
+        var iconResource = System.Windows.Application.GetResourceStream(
+            new Uri(ThemeService.GetLogoIcoResource(_settings.Theme), UriKind.Absolute));
+        if (iconResource is not null)
+        {
+            var newTrayIconImage = new System.Drawing.Icon(iconResource.Stream);
+            _trayIconImage?.Dispose();
+            _trayIconImage = newTrayIconImage;
+            _trayIcon.Icon = newTrayIconImage;
+        }
     }
 
     private void SystemEvents_UserPreferenceChanged(
@@ -1163,6 +1184,7 @@ public partial class MainWindow : Window
                 if (_settings.Theme == AppSettings.SystemTheme)
                 {
                     ThemeService.Apply(System.Windows.Application.Current, _settings.Theme);
+                    SyncHeaderLogo();
                 }
 
                 if (_statusWidget is { } widget
@@ -2326,6 +2348,7 @@ public partial class MainWindow : Window
         }
 
         ThemeService.Apply(System.Windows.Application.Current, _settings.Theme);
+        SyncHeaderLogo();
         LocalizationService.Instance.SetLanguage(_settings.Language);
         RefreshLocalizedText();
         ApplyLogsVisibility();

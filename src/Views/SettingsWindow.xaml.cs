@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Windows;
 using System.Windows.Input;
+using System.Windows.Media.Imaging;
 using SimpleAutoBackup.Models;
 using SimpleAutoBackup.Services;
 using MessageBox = SimpleAutoBackup.Views.AppDialog;
@@ -111,6 +112,10 @@ public partial class SettingsWindow : Window
         ConfirmBeforeDeleteCheckBox.IsChecked = Settings.ConfirmBeforeDelete;
         ConfirmBeforeClearLogsCheckBox.IsChecked = Settings.ConfirmBeforeClearLogs;
         ConfirmBeforePauseResumeCheckBox.IsChecked = Settings.ConfirmBeforePauseResume;
+        SyncWindowIcon(Settings.Theme);
+        SystemThemeRadioButton.Checked += AppThemeSelection_Changed;
+        DarkThemeRadioButton.Checked += AppThemeSelection_Changed;
+        LightThemeRadioButton.Checked += AppThemeSelection_Changed;
         DefaultBackupSlotsTextBox.Text =
             Settings.DefaultBackupSlots.ToString(CultureInfo.InvariantCulture);
         DefaultSevenZipArchiveFormatRadioButton.IsChecked =
@@ -133,6 +138,22 @@ public partial class SettingsWindow : Window
         BackupWidgetLargeSizeRadioButton.Checked += WidgetSize_Changed;
         BackupWidgetExtremeSizeRadioButton.Checked += WidgetSize_Changed;
         BackupWidgetOpacitySlider.ValueChanged += WidgetOpacitySlider_ValueChanged;
+    }
+
+    private void AppThemeSelection_Changed(object sender, RoutedEventArgs e)
+    {
+        var theme = SystemThemeRadioButton.IsChecked == true
+            ? AppSettings.SystemTheme
+            : DarkThemeRadioButton.IsChecked == true
+                ? AppSettings.DarkTheme
+                : AppSettings.LightTheme;
+        SyncWindowIcon(theme);
+    }
+
+    private void SyncWindowIcon(string theme)
+    {
+        Icon = System.Windows.Media.Imaging.BitmapFrame.Create(
+            new Uri(ThemeService.GetLogoIcoResource(theme), UriKind.Absolute));
     }
 
     private void ApplySettingsButton_Click(object sender, RoutedEventArgs e)

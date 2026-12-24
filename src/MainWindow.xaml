@@ -8,7 +8,6 @@
         MinWidth="900"
         MinHeight="580"
         WindowStartupLocation="CenterScreen"
-        Icon="pack://application:,,,/assets/icon.ico"
         Background="{DynamicResource BackgroundBrush}"
         Foreground="{DynamicResource TextBrush}"
         FontFamily="Segoe UI"
@@ -46,7 +45,8 @@
                             <ColumnDefinition Width="Auto" />
                             <ColumnDefinition Width="*" />
                         </Grid.ColumnDefinitions>
-                        <Border Width="44"
+                        <Border x:Name="HeaderLogoBorder"
+                                Width="44"
                                 Height="44"
                                 CornerRadius="10"
                                 Background="White"
@@ -54,9 +54,9 @@
                                 BorderThickness="1"
                                 Margin="0,0,14,0"
                                 Grid.Column="0">
-                            <Image Width="34"
+                            <Image x:Name="HeaderLogo"
+                                   Width="34"
                                    Height="34"
-                                   Source="pack://application:,,,/assets/logo.png"
                                    Stretch="Uniform"
                                    HorizontalAlignment="Center"
                                    VerticalAlignment="Center" />
@@ -782,6 +782,19 @@
                    Foreground="{DynamicResource MutedBrush}"
                    VerticalAlignment="Center">
             <Run Text="{loc:Translate FooterMadeBy}" />
+            <Run Text="{loc:Translate FooterIconDesignedByPrefix}" />
+            <Hyperlink NavigateUri="https://www.flaticon.com/authors/arkinasi"
+                       RequestNavigate="OpenSourceLink_RequestNavigate"
+                       Foreground="{DynamicResource MutedBrush}">
+                <Run Text="Arkinasi" />
+            </Hyperlink>
+            <Run Text="{loc:Translate FooterIconDesignedByFrom}" />
+            <Hyperlink NavigateUri="https://www.flaticon.com/"
+                       RequestNavigate="OpenSourceLink_RequestNavigate"
+                       Foreground="{DynamicResource MutedBrush}">
+                <Run Text="Flaticon" />
+            </Hyperlink>
+            <Run Text="{loc:Translate FooterIconDesignedBySuffix}" />
             <Hyperlink NavigateUri="https://github.com/valguypmt/simple-auto-backup"
                        RequestNavigate="OpenSourceLink_RequestNavigate"
                        Foreground="{DynamicResource MutedBrush}">

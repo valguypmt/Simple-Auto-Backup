@@ -8,7 +8,6 @@
         MinWidth="640"
         MinHeight="600"
         WindowStartupLocation="CenterOwner"
-        Icon="pack://application:,,,/assets/icon.ico"
         Background="{DynamicResource BackgroundBrush}"
         Foreground="{DynamicResource TextBrush}"
         FontFamily="Segoe UI">

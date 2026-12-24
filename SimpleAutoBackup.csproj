@@ -9,20 +9,22 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <RootNamespace>SimpleAutoBackup</RootNamespace>
     <AssemblyName>SimpleAutoBackup</AssemblyName>
-    <Version>1.2.0</Version>
-    <AssemblyVersion>1.2.0.0</AssemblyVersion>
-    <FileVersion>1.2.0.0</FileVersion>
-    <InformationalVersion>v1.2</InformationalVersion>
+    <Version>1.2.1</Version>
+    <AssemblyVersion>1.2.1.0</AssemblyVersion>
+    <FileVersion>1.2.1.0</FileVersion>
+    <InformationalVersion>v1.2.1</InformationalVersion>
     <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
     <AssemblyTitle>Simple Auto Backup</AssemblyTitle>
     <Company>Valguy</Company>
     <Product>Simple Auto Backup</Product>
-    <ApplicationIcon>assets\icon.ico</ApplicationIcon>
+    <ApplicationIcon>assets\logo-light.ico</ApplicationIcon>
   </PropertyGroup>
   <ItemGroup>
     <Compile Remove="tests\**\*.cs" />
-    <Resource Include="assets\icon.ico" />
-    <Resource Include="assets\logo.png" />
+    <Resource Include="assets\logo-light.ico" />
+    <Resource Include="assets\logo-light.png" />
+    <Resource Include="assets\logo-dark.ico" />
+    <Resource Include="assets\logo-dark.png" />
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="SharpCompress" Version="0.51.0-beta.268" />

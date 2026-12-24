@@ -110,3 +110,8 @@ dotnet publish .\SimpleAutoBackup.csproj `
 ```
 
 Run the published app with `.\publish\win-x64\SimpleAutoBackup.exe`. There is currently no automated test project in the repository; `dotnet test` will not run an app-specific test suite.
+
+## License
+
+- © 2026 Valguy. Licensed under GNU GPLv3. 
+- App icon designed by [Arkinasi](https://www.flaticon.com/authors/arkinasi) from [Flaticon](https://www.flaticon.com/).

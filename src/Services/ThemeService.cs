@@ -16,6 +16,16 @@ public static class ThemeService
             _ => false,
         };
 
+    public static string GetLogoPngResource(string theme) =>
+        IsDarkTheme(theme)
+            ? "pack://application:,,,/assets/logo-dark.png"
+            : "pack://application:,,,/assets/logo-light.png";
+
+    public static string GetLogoIcoResource(string theme) =>
+        IsDarkTheme(theme)
+            ? "pack://application:,,,/assets/logo-dark.ico"
+            : "pack://application:,,,/assets/logo-light.ico";
+
     public static void Apply(System.Windows.Application application, string theme)
     {
         ApplyPalette(application.Resources, CreatePalette(theme));
